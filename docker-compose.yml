@@ -1,0 +1,10 @@
+services:
+  client:
+    build: ./client
+    ports:
+      - "127.0.0.1:${APP_PORT}:80"
+    depends_on:
+      - server
+
+  server:
+    build: ./server

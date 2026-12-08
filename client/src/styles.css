@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+@theme {
+  /* 설치돼 있으면 Pretendard를 쓰고, 없으면 기기의 기본 한글 글꼴로 내려간다. 외부에서 글꼴을 받아 오지 않는다. */
+  --font-sans:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Noto Sans KR", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: #09090b;
+}

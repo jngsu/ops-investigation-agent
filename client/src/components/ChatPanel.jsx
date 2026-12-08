@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCESS_LEVELS, FULL } from "../access.js";
 import { ENGINES, engineLabel } from "../engines.js";
+import Markdown from "./Markdown.jsx";
 
 const SUGGESTIONS = [
   "최근 에러 로그의 원인을 찾아 줘",
@@ -29,9 +30,22 @@ function Message({ message }) {
     );
   }
 
+  return <Markdown>{message.text}</Markdown>;
+}
+
+// 답변이 만들어지는 동안 보이는 자리. AI가 하는 일과, 지금까지 쓴 글을 보여 준다.
+function StreamingReply({ stream, engine }) {
   return (
-    <div className="whitespace-pre-wrap break-words leading-relaxed text-zinc-200">
-      {message.text}
+    <div role="status" className="space-y-2">
+      {stream.text && <Markdown>{stream.text}</Markdown>}
+      <div className="flex items-center gap-2 text-zinc-400">
+        <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+        {stream.activity ? (
+          <span className="min-w-0 truncate font-mono text-[12px]">{stream.activity}</span>
+        ) : (
+          `${engineLabel(engine)}가 ${stream.text ? "답변을 쓰는 중…" : "조사하는 중…"}`
+        )}
+      </div>
     </div>
   );
 }
@@ -77,7 +91,7 @@ export default function ChatPanel({
   project,
   room,
   messages,
-  pending,
+  stream,
   draftEngine,
   onDraftEngineChange,
   draftAccess,
@@ -92,6 +106,7 @@ export default function ChatPanel({
   const bottomRef = useRef(null);
 
   const engine = room?.engine ?? draftEngine;
+  const pending = stream !== null;
   const access = room?.access ?? draftAccess;
   const accessOptions = ACCESS_LEVELS.map((level) => ({
     ...level,
@@ -107,7 +122,7 @@ export default function ChatPanel({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [room?.id, messages?.length, pending]);
+  }, [room?.id, messages?.length, stream?.text, stream?.activity]);
 
   async function send() {
     const text = input.trim();
@@ -181,12 +196,7 @@ export default function ChatPanel({
               {messages?.map((message) => (
                 <Message key={message.id} message={message} />
               ))}
-              {pending && (
-                <div role="status" className="flex items-center gap-2 text-zinc-400">
-                  <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  {engineLabel(engine)}가 조사하는 중…
-                </div>
-              )}
+              {stream && <StreamingReply stream={stream} engine={engine} />}
             </div>
           ) : (
             <div className="my-auto py-10 text-center">
@@ -219,7 +229,6 @@ export default function ChatPanel({
               ) : (
                 <p className="mx-auto mt-3 max-w-md text-[11px] leading-relaxed text-zinc-400">
                   읽기 전용은 폴더의 코드만 읽어요. 엔진과 권한은 채팅을 시작한 뒤에는 바꿀 수 없어요.
-                  {!fullAccessEnabled && " 전체 허용은 서버에서 꺼져 있어요."}
                 </p>
               )}
               {draftError && (

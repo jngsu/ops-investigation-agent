@@ -1,8 +1,5 @@
 import { http } from "./http.js";
 
-// AI 응답은 조사 내용에 따라 몇 분이 걸릴 수 있어 기본 10초 제한을 쓰지 않는다.
-const REPLY_TIMEOUT_MS = 10 * 60 * 1000;
-
 function toRoom(data) {
   return {
     id: data.id,
@@ -32,12 +29,40 @@ export async function listMessages(roomId) {
   return data;
 }
 
-// 질문을 보내고 AI의 답변 메시지를 받는다.
-export async function sendMessage(roomId, message) {
-  const { data } = await http.post(
-    `/rooms/${roomId}/messages`,
-    { message },
-    { timeout: REPLY_TIMEOUT_MS },
-  );
-  return data;
+// 질문을 보내고, 답변이 만들어지는 동안 서버가 한 줄씩 보내는 사건을 onEvent로 넘긴다.
+// 사건 종류: text(답변 조각), activity(AI가 하는 일), done(저장된 답변), error(저장된 오류).
+// 마지막 사건(done 또는 error)을 받았으면 true를 돌려준다. 도중에 끊기면 false다.
+// 줄 단위로 읽어야 해서 axios 대신 fetch를 쓴다.
+export async function streamMessage(roomId, message, onEvent) {
+  const response = await fetch(`${http.defaults.baseURL}/rooms/${roomId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("request failed"), { detail: body.detail });
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finished = false;
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line) continue;
+      const event = JSON.parse(line);
+      finished = finished || event.type === "done" || event.type === "error";
+      onEvent(event);
+    }
+  }
+  return finished;
 }

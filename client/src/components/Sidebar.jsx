@@ -1,0 +1,413 @@
+import { useEffect, useState } from "react";
+import { FULL } from "../access.js";
+import { errorText } from "../api/errors.js";
+import { getHealth } from "../api/health.js";
+import { engineLabel } from "../engines.js";
+import FolderPicker from "./FolderPicker.jsx";
+
+const SERVER_STATUS = {
+  checking: { label: "서버 확인 중", dot: "bg-zinc-500" },
+  up: { label: "서버 연결됨", dot: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" },
+  down: { label: "서버에 연결할 수 없어요", dot: "bg-rose-400" },
+};
+
+function ServerStatus() {
+  const [status, setStatus] = useState("checking");
+
+  useEffect(() => {
+    let cancelled = false;
+    getHealth()
+      .then(() => !cancelled && setStatus("up"))
+      .catch(() => !cancelled && setStatus("down"));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const { label, dot } = SERVER_STATUS[status];
+
+  return (
+    <div role="status" className="flex items-center gap-2 px-2 text-xs text-zinc-400">
+      <span className={`size-1.5 rounded-full ${dot}`} />
+      {label}
+    </div>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+      <path d="M8 3v10M3 8h10" />
+    </svg>
+  );
+}
+
+function EditButton({ label, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="grid size-6 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
+    >
+      <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10.5 3.5l2 2M3 13l.6-2.8 7.4-7.4 2.2 2.2-7.4 7.4L3 13z" />
+      </svg>
+    </button>
+  );
+}
+
+function ProjectNameForm({ project, onSubmit, onCancel }) {
+  const [name, setName] = useState(project.name);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    const next = name.trim();
+    if (!next || next === project.name) return onCancel();
+    setSaving(true);
+    try {
+      await onSubmit(next);
+    } catch (failure) {
+      setError(errorText(failure, "이름을 바꾸지 못했어요."));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-2 rounded-xl bg-white/[0.04] p-2">
+      <input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => event.key === "Escape" && onCancel()}
+        aria-label="프로젝트 이름"
+        maxLength={100}
+        autoFocus
+        className="w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none focus:border-emerald-400/40 md:text-[13px]"
+      />
+      {error && <p className="px-1 text-[12px] text-rose-300">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 hover:bg-white/5"
+        >
+          취소
+        </button>
+        <button
+          type="submit"
+          disabled={!name.trim() || saving}
+          className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-[13px] text-emerald-300 disabled:opacity-40"
+        >
+          저장
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RemoveButton({ label, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="grid size-6 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-rose-300"
+    >
+      <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <path d="M4 4l8 8M12 4l-8 8" />
+      </svg>
+    </button>
+  );
+}
+
+function ProjectForm({ onSubmit, onCancel }) {
+  const [name, setName] = useState("");
+  const [path, setPath] = useState("");
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  function pickFolder(picked) {
+    setPath(picked);
+    // 이름을 아직 안 적었으면 폴더 이름으로 채운다.
+    if (!name.trim()) setName(picked.split("/").filter(Boolean).pop() ?? "");
+    setPicking(false);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await onSubmit({ name: name.trim(), path: path.trim() });
+    } catch (failure) {
+      setError(errorText(failure, "프로젝트를 추가하지 못했어요."));
+      setSaving(false);
+    }
+  }
+
+  const inputClass =
+    "w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-emerald-400/40 md:text-[13px]";
+
+  return (
+    <form onSubmit={submit} className="mx-3 mb-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder="이름"
+        aria-label="프로젝트 이름"
+        autoFocus
+        className={inputClass}
+      />
+      <input
+        value={path}
+        onChange={(event) => setPath(event.target.value)}
+        placeholder="/폴더/절대/경로"
+        aria-label="폴더 경로"
+        spellCheck={false}
+        autoCapitalize="off"
+        className={`${inputClass} font-mono`}
+      />
+      <button
+        type="button"
+        onClick={() => setPicking(true)}
+        className="w-full rounded-lg border border-white/10 px-3 py-2 text-[13px] text-zinc-300 hover:bg-white/5"
+      >
+        폴더 찾아보기
+      </button>
+      <p className="text-[11px] leading-relaxed text-zinc-400">
+        서버가 떠 있는 컴퓨터의 폴더예요. 경로를 직접 적어도 됩니다.
+      </p>
+      {picking && <FolderPicker onSelect={pickFolder} onClose={() => setPicking(false)} />}
+      {error && <p className="text-[12px] text-rose-300">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 hover:bg-white/5"
+        >
+          취소
+        </button>
+        <button
+          type="submit"
+          disabled={!name.trim() || !path.trim() || saving}
+          className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-[13px] text-emerald-300 disabled:opacity-40"
+        >
+          추가
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onNewChat, onRemoveRoom }) {
+  const itemClass = (selected) =>
+    `flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
+      selected
+        ? "bg-white/[0.07] text-zinc-100"
+        : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+    }`;
+
+  return (
+    <div className="mt-1 mb-2 ml-[1.625rem] space-y-0.5 border-l border-white/10 pl-3">
+      <button
+        type="button"
+        onClick={onNewChat}
+        aria-current={roomId === null ? "true" : undefined}
+        className={itemClass(roomId === null)}
+      >
+        <PlusIcon />새 채팅
+      </button>
+      {rooms.map((room) => {
+        const selected = room.id === roomId;
+        return (
+          <div key={room.id} className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onSelectRoom(room.id)}
+              aria-current={selected ? "true" : undefined}
+              className={`min-w-0 flex-1 ${itemClass(selected)}`}
+            >
+              <span className="min-w-0 flex-1 truncate">{room.title}</span>
+              {pendingRoomIds.includes(room.id) && (
+                <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+              )}
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
+                  room.access === FULL ? "bg-amber-400/10 text-amber-300" : "bg-white/5 text-zinc-400"
+                }`}
+                title={room.access === FULL ? "전체 허용" : "읽기 전용"}
+              >
+                {engineLabel(room.engine)}
+              </span>
+            </button>
+            {selected && (
+              <RemoveButton
+                label="채팅방 삭제"
+                onClick={() => {
+                  if (window.confirm("이 채팅방과 대화 기록을 삭제할까요?")) onRemoveRoom(room.id);
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function Sidebar({
+  projects,
+  rooms,
+  projectId,
+  roomId,
+  pendingRoomIds,
+  onSelectProject,
+  onSelectRoom,
+  onNewChat,
+  onAddProject,
+  onRenameProject,
+  onRemoveProject,
+  onRemoveRoom,
+  open,
+  onClose,
+}) {
+  const [adding, setAdding] = useState(false);
+  const [renamingId, setRenamingId] = useState(null);
+
+  async function addProject(values) {
+    await onAddProject(values);
+    setAdding(false);
+  }
+
+  return (
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-20 bg-black/60 backdrop-blur-sm md:hidden"
+          onClick={onClose}
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-white/5 bg-zinc-950 transition-transform duration-200 md:static md:translate-x-0 md:bg-zinc-950/60 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-center gap-2.5 px-5 py-5">
+          <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 font-mono text-xs font-bold text-zinc-950">
+            {">_"}
+          </div>
+          <span className="font-semibold tracking-tight text-zinc-100">Ops Agent</span>
+        </div>
+
+        <div className="flex items-center justify-between px-5 pb-2">
+          <span className="text-xs font-medium text-zinc-400">프로젝트</span>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            aria-label="프로젝트 추가"
+            title="프로젝트 추가"
+            className="grid size-6 place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+          >
+            <PlusIcon />
+          </button>
+        </div>
+
+        {adding && <ProjectForm onSubmit={addProject} onCancel={() => setAdding(false)} />}
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+          {projects.length === 0 && !adding && (
+            <p className="px-2 py-3 text-[13px] leading-relaxed text-zinc-400">
+              아직 프로젝트가 없어요. 위의 + 버튼으로 조사할 폴더를 추가하세요.
+            </p>
+          )}
+          {projects.map((project) => {
+            const selected = project.id === projectId;
+            return (
+              <div key={project.id}>
+                {renamingId === project.id ? (
+                  <ProjectNameForm
+                    project={project}
+                    onSubmit={async (name) => {
+                      await onRenameProject(project.id, name);
+                      setRenamingId(null);
+                    }}
+                    onCancel={() => setRenamingId(null)}
+                  />
+                ) : (
+                <div
+                  className={`flex items-center gap-1 rounded-xl pr-1.5 transition-colors ${
+                    selected ? "bg-white/[0.04]" : "hover:bg-white/[0.04]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectProject(project.id)}
+                    aria-expanded={selected}
+                    className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2.5 text-left"
+                  >
+                    <span
+                      className={`grid size-8 shrink-0 place-items-center rounded-lg font-mono text-xs uppercase ${
+                        selected ? "bg-emerald-400/15 text-emerald-300" : "bg-white/5 text-zinc-400"
+                      }`}
+                    >
+                      {project.name.slice(0, 1)}
+                    </span>
+                    <span className="min-w-0">
+                      <span
+                        className={`block truncate font-medium ${
+                          selected ? "text-zinc-100" : "text-zinc-300"
+                        }`}
+                      >
+                        {project.name}
+                      </span>
+                      <span className="block truncate font-mono text-[11px] text-zinc-400">
+                        {project.path}
+                      </span>
+                    </span>
+                  </button>
+                  {selected && (
+                    <EditButton label="이름 바꾸기" onClick={() => setRenamingId(project.id)} />
+                  )}
+                  {selected && (
+                    <RemoveButton
+                      label="프로젝트 삭제"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `"${project.name}" 프로젝트와 그 채팅 기록을 삭제할까요? 폴더는 지워지지 않아요.`,
+                          )
+                        ) {
+                          onRemoveProject(project.id);
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+                )}
+                {selected && (
+                  <RoomList
+                    rooms={rooms}
+                    roomId={roomId}
+                    pendingRoomIds={pendingRoomIds}
+                    onSelectRoom={onSelectRoom}
+                    onNewChat={onNewChat}
+                    onRemoveRoom={onRemoveRoom}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/5 px-3 py-4">
+          <ServerStatus />
+        </div>
+      </aside>
+    </>
+  );
+}

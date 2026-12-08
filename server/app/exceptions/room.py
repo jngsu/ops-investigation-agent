@@ -8,4 +8,4 @@ class RoomNotFoundError(AppError):
 
 class FullAccessDisabledError(AppError):
     status_code = 403
-    message = "Full access is disabled on this server. Set OPS_ALLOW_FULL_ACCESS=1 to enable it."
+    message = "Full access is disabled on this server. Start it with --full-access to enable it."

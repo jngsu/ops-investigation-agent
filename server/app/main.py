@@ -1,3 +1,4 @@
+import argparse
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,10 +27,28 @@ app.include_router(api_router)
 if CLIENT_DIST.is_dir():
     app.mount("/", StaticFiles(directory=CLIENT_DIST, html=True), name="client")
 
-if __name__ == "__main__":
-    uvicorn.run(
-        "app.main:app",
-        host="127.0.0.1",
-        port=int(os.environ.get("PORT", "8000")),
-        reload=True,
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="python -m app.main", description=app.title)
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT", "8000")),
+        help="port to listen on (default: PORT env var, or 8000)",
     )
+    parser.add_argument(
+        "--full-access",
+        action="store_true",
+        help="let chats run the AI with every approval skipped, so it can run any command "
+        "on this machine (same as OPS_ALLOW_FULL_ACCESS=1)",
+    )
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    if args.full_access:
+        # The reloader starts the app in a child process, which reads this variable.
+        os.environ["OPS_ALLOW_FULL_ACCESS"] = "1"
+
+    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=True)

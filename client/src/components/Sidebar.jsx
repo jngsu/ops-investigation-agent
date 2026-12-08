@@ -1,38 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FULL } from "../access.js";
 import { errorText } from "../api/errors.js";
-import { getHealth } from "../api/health.js";
 import { engineLabel } from "../engines.js";
+import ConfirmDialog from "./ConfirmDialog.jsx";
 import FolderPicker from "./FolderPicker.jsx";
-
-const SERVER_STATUS = {
-  checking: { label: "서버 확인 중", dot: "bg-zinc-500" },
-  up: { label: "서버 연결됨", dot: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" },
-  down: { label: "서버에 연결할 수 없어요", dot: "bg-rose-400" },
-};
-
-function ServerStatus() {
-  const [status, setStatus] = useState("checking");
-
-  useEffect(() => {
-    let cancelled = false;
-    getHealth()
-      .then(() => !cancelled && setStatus("up"))
-      .catch(() => !cancelled && setStatus("down"));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const { label, dot } = SERVER_STATUS[status];
-
-  return (
-    <div role="status" className="flex items-center gap-2 px-2 text-xs text-zinc-400">
-      <span className={`size-1.5 rounded-full ${dot}`} />
-      {label}
-    </div>
-  );
-}
+import StatusPanel from "./StatusPanel.jsx";
 
 function PlusIcon() {
   return (
@@ -204,7 +176,7 @@ function ProjectForm({ onSubmit, onCancel }) {
   );
 }
 
-function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onNewChat, onRemoveRoom }) {
+function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRemoveRoom }) {
   const itemClass = (selected) =>
     `flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
       selected
@@ -214,14 +186,9 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onNewChat, onRe
 
   return (
     <div className="mt-1 mb-2 ml-[1.625rem] space-y-0.5 border-l border-white/10 pl-3">
-      <button
-        type="button"
-        onClick={onNewChat}
-        aria-current={roomId === null ? "true" : undefined}
-        className={itemClass(roomId === null)}
-      >
-        <PlusIcon />새 채팅
-      </button>
+      {rooms.length === 0 && (
+        <p className="px-2.5 py-2 text-[13px] text-zinc-400">아직 채팅이 없어요.</p>
+      )}
       {rooms.map((room) => {
         const selected = room.id === roomId;
         return (
@@ -248,9 +215,7 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onNewChat, onRe
             {selected && (
               <RemoveButton
                 label="채팅방 삭제"
-                onClick={() => {
-                  if (window.confirm("이 채팅방과 대화 기록을 삭제할까요?")) onRemoveRoom(room.id);
-                }}
+                onClick={() => onRemoveRoom(room)}
               />
             )}
           </div>
@@ -262,11 +227,12 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onNewChat, onRe
 
 export default function Sidebar({
   projects,
-  rooms,
+  roomsByProject,
+  expandedIds,
   projectId,
   roomId,
   pendingRoomIds,
-  onSelectProject,
+  onToggleProject,
   onSelectRoom,
   onNewChat,
   onAddProject,
@@ -278,6 +244,8 @@ export default function Sidebar({
 }) {
   const [adding, setAdding] = useState(false);
   const [renamingId, setRenamingId] = useState(null);
+  // 삭제하기 전에 한 번 더 물어볼 내용. { title, message, action }
+  const [confirming, setConfirming] = useState(null);
 
   async function addProject(values) {
     await onAddProject(values);
@@ -326,7 +294,11 @@ export default function Sidebar({
             </p>
           )}
           {projects.map((project) => {
+            // selected는 지금 보고 있는 채팅의 프로젝트, expanded는 목록을 펼친 프로젝트다.
             const selected = project.id === projectId;
+            const expanded = expandedIds.includes(project.id);
+            const rooms = roomsByProject[project.id];
+            const drafting = selected && roomId === null;
             return (
               <div key={project.id}>
                 {renamingId === project.id ? (
@@ -346,8 +318,8 @@ export default function Sidebar({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectProject(project.id)}
-                    aria-expanded={selected}
+                    onClick={() => onToggleProject(project.id)}
+                    aria-expanded={expanded}
                     className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2.5 text-left"
                   >
                     <span
@@ -370,33 +342,50 @@ export default function Sidebar({
                       </span>
                     </span>
                   </button>
-                  {selected && (
+                  {expanded && (
                     <EditButton label="이름 바꾸기" onClick={() => setRenamingId(project.id)} />
                   )}
-                  {selected && (
+                  {expanded && (
                     <RemoveButton
                       label="프로젝트 삭제"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `"${project.name}" 프로젝트와 그 채팅 기록을 삭제할까요? 폴더는 지워지지 않아요.`,
-                          )
-                        ) {
-                          onRemoveProject(project.id);
-                        }
-                      }}
+                      onClick={() =>
+                        setConfirming({
+                          title: "프로젝트를 삭제할까요?",
+                          message: `"${project.name}" 프로젝트와 그 채팅 기록이 삭제돼요. 폴더는 지워지지 않아요.`,
+                          action: () => onRemoveProject(project.id),
+                        })
+                      }
                     />
                   )}
+                  <button
+                    type="button"
+                    onClick={() => onNewChat(project.id)}
+                    aria-label="새 채팅"
+                    title="새 채팅"
+                    aria-current={drafting ? "true" : undefined}
+                    className={`grid size-7 shrink-0 place-items-center rounded-md transition-colors ${
+                      drafting
+                        ? "bg-emerald-400/15 text-emerald-300"
+                        : "text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+                    }`}
+                  >
+                    <PlusIcon />
+                  </button>
                 </div>
                 )}
-                {selected && (
+                {expanded && rooms && (
                   <RoomList
                     rooms={rooms}
-                    roomId={roomId}
+                    roomId={selected ? roomId : undefined}
                     pendingRoomIds={pendingRoomIds}
-                    onSelectRoom={onSelectRoom}
-                    onNewChat={onNewChat}
-                    onRemoveRoom={onRemoveRoom}
+                    onSelectRoom={(id) => onSelectRoom(project.id, id)}
+                    onRemoveRoom={(room) =>
+                      setConfirming({
+                        title: "채팅방을 삭제할까요?",
+                        message: `"${room.title}" 채팅방과 대화 기록이 삭제돼요.`,
+                        action: () => onRemoveRoom(room.id),
+                      })
+                    }
                   />
                 )}
               </div>
@@ -404,10 +393,19 @@ export default function Sidebar({
           })}
         </nav>
 
-        <div className="border-t border-white/5 px-3 py-4">
-          <ServerStatus />
-        </div>
+        <StatusPanel />
       </aside>
+      {confirming && (
+        <ConfirmDialog
+          title={confirming.title}
+          message={confirming.message}
+          onConfirm={() => {
+            confirming.action();
+            setConfirming(null);
+          }}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
     </>
   );
 }

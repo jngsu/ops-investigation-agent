@@ -1,4 +1,5 @@
+from .host import Host
 from .project import Project
 from .room import Message, Room
 
-__all__ = ["Message", "Project", "Room"]
+__all__ = ["Host", "Message", "Project", "Room"]

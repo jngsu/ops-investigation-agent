@@ -35,7 +35,9 @@ def claude_command(session_id: str | None, access: Access) -> list[str]:
         "claude",
         "-p",  # answer one prompt and exit
         "--output-format",
-        "json",
+        "stream-json",  # one JSON event per line while it works
+        "--verbose",  # required by stream-json
+        "--include-partial-messages",  # text arrives piece by piece
         *CLAUDE_ACCESS_OPTIONS[access],
     ]
     if session_id:
@@ -45,7 +47,7 @@ def claude_command(session_id: str | None, access: Access) -> list[str]:
 
 def codex_command(session_id: str | None, access: Access) -> list[str]:
     options = [
-        "--json",
+        "--json",  # one JSON event per line while it works
         "--skip-git-repo-check",  # allow folders that are not git repos
         *CODEX_ACCESS_OPTIONS[access],
     ]

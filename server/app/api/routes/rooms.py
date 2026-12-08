@@ -1,10 +1,18 @@
+from collections.abc import Iterator
+
 from fastapi import APIRouter, status
+from fastapi.responses import StreamingResponse
 
 from ...repositories import room as room_repository
 from ...schemas.room import Message, MessageCreate
 from ...services import room as room_service
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
+
+STREAM_HEADERS = {
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no",  # tells nginx to pass lines through as they come
+}
 
 
 @router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -19,5 +27,12 @@ def list_messages(room_id: int) -> list[Message]:
 
 
 @router.post("/{room_id}/messages")
-def send_message(room_id: int, body: MessageCreate) -> Message:
-    return room_service.send_message(room_id, body.message)
+def send_message(room_id: int, body: MessageCreate) -> StreamingResponse:
+    """Reply as newline-delimited JSON. Each line is one StreamEvent."""
+    events = room_service.send_message(room_id, body.message)
+
+    def lines() -> Iterator[str]:
+        for event in events:
+            yield event.model_dump_json() + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers=STREAM_HEADERS)

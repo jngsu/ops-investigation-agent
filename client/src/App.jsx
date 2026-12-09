@@ -10,7 +10,7 @@ import { ENGINES } from "./engines.js";
 
 const TITLE_LENGTH = 40;
 
-export default function App() {
+export default function App({ onLogout }) {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState(null);
   // 목록을 펼친 프로젝트들. 하나를 펼쳐도 다른 목록은 닫히지 않는다.
@@ -200,6 +200,7 @@ export default function App() {
         onRenameProject={changeProjectName}
         onRemoveProject={removeProject}
         onRemoveRoom={removeRoom}
+        onLogout={onLogout}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

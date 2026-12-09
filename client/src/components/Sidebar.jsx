@@ -239,6 +239,7 @@ export default function Sidebar({
   onRenameProject,
   onRemoveProject,
   onRemoveRoom,
+  onLogout,
   open,
   onClose,
 }) {
@@ -270,6 +271,17 @@ export default function Sidebar({
             {">_"}
           </div>
           <span className="font-semibold tracking-tight text-zinc-100">Ops Agent</span>
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="로그아웃"
+            title="로그아웃"
+            className="ml-auto grid size-7 place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+          >
+            <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 2.5H3.5a1 1 0 00-1 1v9a1 1 0 001 1H6M10.5 11l3-3-3-3M13.5 8H6" />
+            </svg>
+          </button>
         </div>
 
         <div className="flex items-center justify-between px-5 pb-2">

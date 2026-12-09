@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from .api.router import api_router
 from .db.session import init_db
 from .exceptions.handlers import register_exception_handlers
+from .security.setup_code import announce_setup_code
+from .services import auth as auth_service
 
 CLIENT_DIST = Path(__file__).resolve().parents[2] / "client" / "dist"
 
@@ -17,6 +19,8 @@ CLIENT_DIST = Path(__file__).resolve().parents[2] / "client" / "dist"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if not auth_service.is_set_up():
+        announce_setup_code()
     yield
 
 
@@ -42,11 +46,23 @@ def parse_args() -> argparse.Namespace:
         help="let chats run the AI with every approval skipped, so it can run any command "
         "on this machine (same as OPS_ALLOW_FULL_ACCESS=1)",
     )
+    parser.add_argument(
+        "--reset-password",
+        action="store_true",
+        help="remove the login password and log everyone out, then exit; "
+        "the next start prints a setup code for choosing a new one",
+    )
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
+    if args.reset_password:
+        init_db()
+        auth_service.reset_password()
+        print("Password removed. Start the server and open the app to set a new one.")
+        raise SystemExit(0)
+
     if args.full_access:
         # The reloader starts the app in a child process, which reads this variable.
         os.environ["OPS_ALLOW_FULL_ACCESS"] = "1"

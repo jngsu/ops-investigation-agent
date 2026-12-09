@@ -1,4 +1,4 @@
-import { http } from "./http.js";
+import { http, notifyUnauthorized } from "./http.js";
 
 function toRoom(data) {
   return {
@@ -41,6 +41,7 @@ export async function streamMessage(roomId, message, onEvent) {
   });
 
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthorized();
     const body = await response.json().catch(() => ({}));
     throw Object.assign(new Error("request failed"), { detail: body.detail });
   }

@@ -11,6 +11,8 @@ import threading
 
 logger = logging.getLogger("uvicorn.error")
 
+BANNER_RULE = "=" * 56
+
 _lock = threading.Lock()
 _code: str | None = None
 
@@ -22,9 +24,14 @@ def announce_setup_code() -> None:
         if _code is not None:
             return
         _code = secrets.token_hex(4)
-    logger.warning(
-        "No password is set yet. Open the app and enter this setup code to set one: %s", _code
-    )
+    # One line per call, framed, so the code stands out among the access log lines.
+    for line in (
+        BANNER_RULE,
+        "  No password is set yet.",
+        f"  Open the app and enter this setup code:  {_code}",
+        BANNER_RULE,
+    ):
+        logger.warning(line)
 
 
 def matches_setup_code(code: str) -> bool:

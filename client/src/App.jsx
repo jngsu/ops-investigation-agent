@@ -72,6 +72,41 @@ export default function App({ onLogout }) {
       .catch(() => {});
   }, [roomId, messagesByRoom]);
 
+  // 폰에서 화면을 오른쪽으로 밀면 프로젝트 목록이 열리고, 왼쪽으로 밀면 닫힌다.
+  useEffect(() => {
+    const MIN_DISTANCE = 70;
+    let start = null;
+
+    function onTouchStart(event) {
+      // 옆으로 스크롤되는 곳(코드, 표), 입력칸, 떠 있는 창에서 시작한 동작은 건드리지 않는다.
+      const skip = event.target.closest?.(
+        "pre, .markdown-table, input, textarea, [role='dialog'], [role='alertdialog']",
+      );
+      const touch = event.touches[0];
+      start = event.touches.length === 1 && !skip ? { x: touch.clientX, y: touch.clientY } : null;
+    }
+
+    function onTouchEnd(event) {
+      if (!start) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      start = null;
+      // 충분히 길고, 위아래보다 옆으로 훨씬 많이 움직였을 때만 받는다.
+      if (Math.abs(dx) < MIN_DISTANCE || Math.abs(dy) > Math.abs(dx) / 2) return;
+      // 사이드바가 항상 보이는 넓은 화면에서는 쓰지 않는다.
+      if (!window.matchMedia("(max-width: 767px)").matches) return;
+      setSidebarOpen(dx > 0);
+    }
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+    };
+  }, []);
+
   function appendMessage(id, message) {
     setMessagesByRoom((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), message] }));
   }

@@ -69,6 +69,7 @@ textarea:focus-visible {
 .markdown ul,
 .markdown ol,
 .markdown pre,
+.markdown .markdown-code,
 .markdown blockquote,
 .markdown .markdown-table {
   margin: 0.75em 0;
@@ -145,6 +146,16 @@ textarea:focus-visible {
   background: rgb(0 0 0 / 0.35);
   padding: 0.85em 1em;
   line-height: 1.55;
+}
+
+.markdown .markdown-code {
+  position: relative;
+}
+
+.markdown .markdown-code pre {
+  margin: 0;
+  /* 복사 버튼과 첫 줄이 겹치지 않게 한다. */
+  padding-right: 2.75em;
 }
 
 .markdown pre code {

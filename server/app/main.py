@@ -48,6 +48,12 @@ def parse_args() -> argparse.Namespace:
         "(same as OPS_ALLOW_FULL_ACCESS=0)",
     )
     parser.add_argument(
+        "--reload",
+        action="store_true",
+        help="restart when a source file changes. For development only: a restart ends "
+        "every reply that is being written",
+    )
+    parser.add_argument(
         "--reset-password",
         action="store_true",
         help="remove the login password and log everyone out, then exit; "
@@ -65,7 +71,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     if args.no_full_access:
-        # The reloader starts the app in a child process, which reads this variable.
+        # With --reload the app runs in a child process, which reads this variable.
         os.environ["OPS_ALLOW_FULL_ACCESS"] = "0"
 
-    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=True)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=args.reload)

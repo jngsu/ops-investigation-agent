@@ -17,7 +17,8 @@ from .events import EngineEvent, Final
 from .output import create_parser
 from .runs import Run, kill_process_group
 
-TIMEOUT_SECONDS = 600
+# An engine still running after this long is killed.
+TIMEOUT_SECONDS = 30 * 60
 MAX_ERROR_LENGTH = 500
 
 

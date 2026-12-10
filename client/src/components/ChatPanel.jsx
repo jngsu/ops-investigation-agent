@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCESS_LEVELS, FULL } from "../access.js";
 import { ENGINES, engineLabel } from "../engines.js";
+import CopyButton from "./CopyButton.jsx";
 import EngineIcon from "./EngineIcon.jsx";
 import Markdown from "./Markdown.jsx";
 import UnlockedIcon from "./UnlockedIcon.jsx";
@@ -32,7 +33,12 @@ function Message({ message }) {
     );
   }
 
-  return <Markdown>{message.text}</Markdown>;
+  return (
+    <div>
+      <Markdown>{message.text}</Markdown>
+      <CopyButton label="답변 복사" getText={() => message.text} className="mt-1 -ml-1.5" />
+    </div>
+  );
 }
 
 // 답변이 만들어지는 동안 보이는 자리. AI가 하는 일과, 지금까지 쓴 글을 보여 준다.
@@ -142,6 +148,8 @@ export default function ChatPanel({
   function handleKeyDown(event) {
     // 한글 조합 중의 Enter는 글자 확정이므로 전송하지 않는다.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    // 폰 키보드에는 Shift + Enter가 없다. 터치 기기에서는 Enter를 줄바꿈으로 두고 버튼으로 보낸다.
+    if (window.matchMedia("(pointer: coarse)").matches) return;
     event.preventDefault();
     send();
   }

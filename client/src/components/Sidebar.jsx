@@ -4,7 +4,6 @@ import { errorText } from "../api/errors.js";
 import { engineLabel } from "../engines.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import FolderPicker from "./FolderPicker.jsx";
-import StatusPanel from "./StatusPanel.jsx";
 
 function PlusIcon() {
   return (
@@ -487,8 +486,6 @@ export default function Sidebar({
             );
           })}
         </nav>
-
-        <StatusPanel />
       </aside>
       {confirming && (
         <ConfirmDialog

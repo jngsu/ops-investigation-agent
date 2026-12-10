@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from .dependencies import require_login
-from .routes import auth, folders, health, hosts, projects, rooms, settings
+from .routes import auth, folders, health, projects, rooms, settings
 
 api_router = APIRouter(prefix="/api")
 
@@ -15,4 +15,3 @@ api_router.include_router(settings.router, dependencies=login_required)
 api_router.include_router(folders.router, dependencies=login_required)
 api_router.include_router(projects.router, dependencies=login_required)
 api_router.include_router(rooms.router, dependencies=login_required)
-api_router.include_router(hosts.router, dependencies=login_required)

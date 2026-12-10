@@ -9,11 +9,13 @@ from ..exceptions.engine import (
     EngineFailedError,
     EngineNotInstalledError,
     EngineOutputError,
+    EngineStoppedError,
     EngineTimeoutError,
 )
 from .commands import Access, Engine, build_command
 from .events import EngineEvent, Final
 from .output import create_parser
+from .runs import Run, kill_process_group
 
 TIMEOUT_SECONDS = 600
 MAX_ERROR_LENGTH = 500
@@ -25,8 +27,12 @@ def run_engine(
     project_dir: Path,
     session_id: str | None = None,
     access: Access = Access.READ_ONLY,
+    run: Run | None = None,
 ) -> Iterator[EngineEvent]:
-    """Run one prompt and yield what the engine reports as it works. Ends with a Final event."""
+    """Run one prompt and yield what the engine reports as it works. Ends with a Final event.
+
+    Pass a Run to be able to stop the engine from another thread.
+    """
     command = build_command(engine, session_id, access)
     parser = create_parser(engine)
 
@@ -41,15 +47,19 @@ def run_engine(
                 stdout=subprocess.PIPE,
                 stderr=stderr,
                 text=True,
+                start_new_session=True,  # own process group, so its children can be killed too
             )
         except FileNotFoundError as error:
             raise EngineNotInstalledError(engine) from error
+
+        if run is not None:
+            run.attach(process)
 
         timed_out = threading.Event()
 
         def stop() -> None:
             timed_out.set()
-            process.kill()
+            kill_process_group(process)
 
         timer = threading.Timer(TIMEOUT_SECONDS, stop)
         timer.start()
@@ -68,13 +78,15 @@ def run_engine(
         finally:
             timer.cancel()
             if process.poll() is None:
-                process.kill()
+                kill_process_group(process)
                 process.wait()
 
         if timed_out.is_set():
             raise EngineTimeoutError()
         if finished:
             return
+        if run is not None and run.stopped:
+            raise EngineStoppedError()
         if process.returncode != 0:
             stderr.seek(0)
             raise EngineFailedError(stderr.read().strip()[-MAX_ERROR_LENGTH:] or None)

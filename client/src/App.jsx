@@ -2,13 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import { READ_ONLY } from "./access.js";
 import { errorText } from "./api/errors.js";
 import { createProject, deleteProject, listProjects, renameProject } from "./api/projects.js";
-import { createRoom, deleteRoom, listMessages, listRooms, renameRoom, streamMessage } from "./api/rooms.js";
+import {
+  createRoom,
+  deleteRoom,
+  isRoomRunning,
+  listMessages,
+  listRooms,
+  renameRoom,
+  stopRoom,
+  streamMessage,
+} from "./api/rooms.js";
 import { getSettings } from "./api/settings.js";
 import ChatPanel from "./components/ChatPanel.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import { ENGINES } from "./engines.js";
 
 const TITLE_LENGTH = 40;
+const RECOVER_INTERVAL_MS = 3000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function App({ onLogout }) {
   const [projects, setProjects] = useState([]);
@@ -30,6 +42,8 @@ export default function App({ onLogout }) {
   const [fullAccessEnabled, setFullAccessEnabled] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const nextLocalId = useRef(1);
+  // 이 화면이 답변을 받고 있거나 기다리고 있는 채팅방 번호들.
+  const busyRooms = useRef(new Set());
 
   const project = projects.find((item) => item.id === projectId) ?? null;
   const room = (roomsByProject[projectId] ?? []).find((item) => item.id === roomId) ?? null;
@@ -49,7 +63,12 @@ export default function App({ onLogout }) {
   useEffect(() => {
     if (roomId === null || messagesByRoom[roomId]) return;
     listMessages(roomId)
-      .then((loaded) => setMessagesByRoom((prev) => ({ [roomId]: loaded, ...prev })))
+      .then((loaded) => {
+        setMessagesByRoom((prev) => ({ [roomId]: loaded, ...prev }));
+        // 새로고침했거나 다른 기기에서 보낸 질문의 답변이 아직 만들어지는 중이면 기다린다.
+        return isRoomRunning(roomId);
+      })
+      .then((running) => running && recover(roomId))
       .catch(() => {});
   }, [roomId, messagesByRoom]);
 
@@ -132,6 +151,36 @@ export default function App({ onLogout }) {
     if (id === roomId) setRoomId(null);
   }
 
+  // 답변을 받던 연결이 끊겼을 때 쓴다. 답변은 서버에서 계속 만들어지므로, 끝날 때까지
+  // 기다렸다가 저장된 대화를 다시 불러온다.
+  async function recover(id) {
+    if (busyRooms.current.has(id)) return;
+    busyRooms.current.add(id);
+    setStreams((prev) => ({ ...prev, [id]: { text: "", activity: null, waiting: true } }));
+    try {
+      for (;;) {
+        try {
+          if (!(await isRoomRunning(id))) break;
+        } catch (error) {
+          // 서버가 오류로 답했으면(채팅방 삭제, 로그아웃) 그만둔다. 응답이 없으면 다시 시도한다.
+          if (error.response) return;
+        }
+        await sleep(RECOVER_INTERVAL_MS);
+      }
+      const loaded = await listMessages(id);
+      setMessagesByRoom((prev) => ({ ...prev, [id]: loaded }));
+    } catch {
+      appendMessage(id, localMessage("error", "답변을 불러오지 못했어요. 새로고침해 보세요."));
+    } finally {
+      busyRooms.current.delete(id);
+      setStreams(({ [id]: _, ...rest }) => rest);
+    }
+  }
+
+  function stop(id) {
+    stopRoom(id).catch(() => {});
+  }
+
   async function send(text) {
     let id = roomId;
 
@@ -158,6 +207,7 @@ export default function App({ onLogout }) {
     }
 
     appendMessage(id, localMessage("user", text));
+    busyRooms.current.add(id);
     setStreams((prev) => ({ ...prev, [id]: { text: "", activity: null } }));
 
     function handleEvent(event) {
@@ -171,20 +221,21 @@ export default function App({ onLogout }) {
       }
     }
 
+    let lost = false;
     try {
-      const finished = await streamMessage(id, text, handleEvent);
-      if (!finished) {
-        appendMessage(
-          id,
-          localMessage(
-            "error",
-            "연결이 끊겼어요. 답변은 서버에서 계속 만들어지니 잠시 뒤 새로고침해 보세요.",
-          ),
-        );
-      }
+      lost = !(await streamMessage(id, text, handleEvent));
     } catch (error) {
-      appendMessage(id, localMessage("error", errorText(error, "응답을 받지 못했어요.")));
-    } finally {
+      if (error.rejected) {
+        appendMessage(id, localMessage("error", errorText(error, "응답을 받지 못했어요.")));
+      } else {
+        lost = true;
+      }
+    }
+    busyRooms.current.delete(id);
+    if (lost) {
+      // 연결만 끊긴 것이다. 답변이 끝나면 저장된 대화를 불러온다.
+      await recover(id);
+    } else {
       setStreams(({ [id]: _, ...rest }) => rest);
     }
     return true;
@@ -228,6 +279,7 @@ export default function App({ onLogout }) {
         draftError={draftError}
         fullAccessEnabled={fullAccessEnabled}
         onSend={send}
+        onStop={() => room && stop(room.id)}
         onOpenSidebar={() => setSidebarOpen(true)}
       />
     </div>

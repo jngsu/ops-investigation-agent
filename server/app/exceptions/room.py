@@ -8,4 +8,9 @@ class RoomNotFoundError(AppError):
 
 class FullAccessDisabledError(AppError):
     status_code = 403
-    message = "Full access is disabled on this server. Start it with --full-access to enable it."
+    message = "Full access is disabled on this server."
+
+
+class RoomBusyError(AppError):
+    status_code = 409
+    message = "This chat is still working on the previous message."

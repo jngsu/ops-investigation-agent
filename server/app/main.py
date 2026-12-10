@@ -41,10 +41,11 @@ def parse_args() -> argparse.Namespace:
         help="port to listen on (default: PORT env var, or 8000)",
     )
     parser.add_argument(
-        "--full-access",
+        "--no-full-access",
         action="store_true",
-        help="let chats run the AI with every approval skipped, so it can run any command "
-        "on this machine (same as OPS_ALLOW_FULL_ACCESS=1)",
+        help="only allow read-only chats. Without this, a chat can be started with every "
+        "approval skipped, so the AI can run any command on this machine "
+        "(same as OPS_ALLOW_FULL_ACCESS=0)",
     )
     parser.add_argument(
         "--reset-password",
@@ -63,8 +64,8 @@ if __name__ == "__main__":
         print("Password removed. Start the server and open the app to set a new one.")
         raise SystemExit(0)
 
-    if args.full_access:
+    if args.no_full_access:
         # The reloader starts the app in a child process, which reads this variable.
-        os.environ["OPS_ALLOW_FULL_ACCESS"] = "1"
+        os.environ["OPS_ALLOW_FULL_ACCESS"] = "0"
 
     uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=True)

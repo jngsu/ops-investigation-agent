@@ -12,8 +12,8 @@ def get_db_path() -> Path:
 
 
 def is_full_access_enabled() -> bool:
-    """Whether chats may run the engine with every approval skipped. Off unless the installer opts in."""
-    return os.environ.get("OPS_ALLOW_FULL_ACCESS") == "1"
+    """Whether chats may run the engine with every approval skipped. On unless the installer locks it."""
+    return os.environ.get("OPS_ALLOW_FULL_ACCESS") != "0"
 
 
 def get_browse_root() -> Path:

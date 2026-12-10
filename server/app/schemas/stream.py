@@ -17,6 +17,12 @@ class ActivityEvent(BaseModel):
     text: str
 
 
+class PingEvent(BaseModel):
+    """Sent while the engine is quiet, so proxies do not close an idle connection."""
+
+    type: Literal["ping"] = "ping"
+
+
 class DoneEvent(BaseModel):
     """The stored reply. Always the last line when the engine succeeds."""
 
@@ -31,4 +37,4 @@ class ErrorEvent(BaseModel):
     message: Message
 
 
-StreamEvent = TextEvent | ActivityEvent | DoneEvent | ErrorEvent
+StreamEvent = TextEvent | ActivityEvent | PingEvent | DoneEvent | ErrorEvent

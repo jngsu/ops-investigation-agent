@@ -38,6 +38,11 @@ class Room(BaseModel):
     created_at: datetime
 
 
+class RoomStatus(BaseModel):
+    # True while the engine is still working on a message in this room.
+    running: bool
+
+
 class MessageCreate(BaseModel):
     message: str = Field(min_length=1)
 

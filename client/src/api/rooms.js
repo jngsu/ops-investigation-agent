@@ -34,41 +34,70 @@ export async function listMessages(roomId) {
   return data;
 }
 
+// 그 채팅방에서 AI가 아직 답변을 만들고 있는지.
+export async function isRoomRunning(roomId) {
+  const { data } = await http.get(`/rooms/${roomId}/status`);
+  return data.running;
+}
+
+export async function stopRoom(roomId) {
+  await http.post(`/rooms/${roomId}/stop`);
+}
+
+// 서버는 조용한 동안에도 15초마다 ping 줄을 보낸다. 이만큼 아무것도 안 오면 끊긴 것으로 본다.
+const SILENCE_LIMIT_MS = 45000;
+
 // 질문을 보내고, 답변이 만들어지는 동안 서버가 한 줄씩 보내는 사건을 onEvent로 넘긴다.
 // 사건 종류: text(답변 조각), activity(AI가 하는 일), done(저장된 답변), error(저장된 오류).
-// 마지막 사건(done 또는 error)을 받았으면 true를 돌려준다. 도중에 끊기면 false다.
+// 마지막 사건(done 또는 error)을 받았으면 true를 돌려준다. 도중에 끊기면 false이거나 오류가 난다.
+// 서버가 요청 자체를 거절했으면 rejected가 true인 오류를 던진다.
 // 줄 단위로 읽어야 해서 axios 대신 fetch를 쓴다.
 export async function streamMessage(roomId, message, onEvent) {
-  const response = await fetch(`${http.defaults.baseURL}/rooms/${roomId}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message }),
-  });
+  const controller = new AbortController();
+  let timer = null;
+  const watch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(), SILENCE_LIMIT_MS);
+  };
 
-  if (!response.ok) {
-    if (response.status === 401) notifyUnauthorized();
-    const body = await response.json().catch(() => ({}));
-    throw Object.assign(new Error("request failed"), { detail: body.detail });
-  }
+  try {
+    watch();
+    const response = await fetch(`${http.defaults.baseURL}/rooms/${roomId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+      signal: controller.signal,
+    });
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let finished = false;
-
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    const lines = buffer.split("\n");
-    buffer = lines.pop();
-    for (const line of lines) {
-      if (!line) continue;
-      const event = JSON.parse(line);
-      finished = finished || event.type === "done" || event.type === "error";
-      onEvent(event);
+    if (!response.ok) {
+      if (response.status === 401) notifyUnauthorized();
+      const body = await response.json().catch(() => ({}));
+      throw Object.assign(new Error("request failed"), { detail: body.detail, rejected: true });
     }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finished = false;
+
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      watch();
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line);
+        if (event.type === "ping") continue;
+        finished = finished || event.type === "done" || event.type === "error";
+        onEvent(event);
+      }
+    }
+    return finished;
+  } finally {
+    clearTimeout(timer);
   }
-  return finished;
 }

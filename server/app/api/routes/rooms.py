@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 
 from ...repositories import room as room_repository
-from ...schemas.room import Message, MessageCreate, Room, RoomUpdate
+from ...schemas.room import Message, MessageCreate, Room, RoomStatus, RoomUpdate
 from ...services import room as room_service
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -22,7 +22,17 @@ def rename_room(room_id: int, body: RoomUpdate) -> Room:
 
 @router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_room(room_id: int) -> None:
-    room_repository.delete_room(room_id)
+    room_service.delete_room(room_id)
+
+
+@router.get("/{room_id}/status")
+def get_status(room_id: int) -> RoomStatus:
+    return RoomStatus(running=room_service.is_running(room_id))
+
+
+@router.post("/{room_id}/stop", status_code=status.HTTP_204_NO_CONTENT)
+def stop_message(room_id: int) -> None:
+    room_service.stop_message(room_id)
 
 
 @router.get("/{room_id}/messages")

@@ -40,7 +40,9 @@ function StreamingReply({ stream, engine }) {
       {stream.text && <Markdown>{stream.text}</Markdown>}
       <div className="flex items-center gap-2 text-zinc-400">
         <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
-        {stream.activity ? (
+        {stream.waiting ? (
+          "답변을 만드는 중이에요. 끝나면 불러올게요…"
+        ) : stream.activity ? (
           <span className="min-w-0 truncate font-mono text-[12px]">{stream.activity}</span>
         ) : (
           `${engineLabel(engine)}가 ${stream.text ? "답변을 쓰는 중…" : "조사하는 중…"}`
@@ -99,6 +101,7 @@ export default function ChatPanel({
   draftError,
   fullAccessEnabled,
   onSend,
+  onStop,
   onOpenSidebar,
 }) {
   const [input, setInput] = useState("");
@@ -273,16 +276,30 @@ export default function ChatPanel({
             aria-label="질문"
             className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 md:text-sm"
           />
-          <button
-            type="submit"
-            disabled={!input.trim() || pending || !project}
-            aria-label="전송"
-            className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 transition-opacity disabled:opacity-30"
-          >
-            <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 16V4M5 9l5-5 5 5" />
-            </svg>
-          </button>
+          {pending ? (
+            <button
+              type="button"
+              onClick={onStop}
+              aria-label="답변 중지"
+              title="답변 중지"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-zinc-100 transition-colors hover:bg-white/15"
+            >
+              <svg viewBox="0 0 20 20" className="size-4" fill="currentColor">
+                <rect x="5" y="5" width="10" height="10" rx="2" />
+              </svg>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim() || !project}
+              aria-label="전송"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 transition-opacity disabled:opacity-30"
+            >
+              <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 16V4M5 9l5-5 5 5" />
+              </svg>
+            </button>
+          )}
         </form>
         <p className="mx-auto mt-2 hidden max-w-3xl text-center text-[11px] text-zinc-400 md:block">
           Enter로 전송, Shift + Enter로 줄바꿈

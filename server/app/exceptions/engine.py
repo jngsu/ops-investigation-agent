@@ -13,6 +13,11 @@ class EngineTimeoutError(AppError):
     message = "The engine timed out."
 
 
+class EngineStoppedError(AppError):
+    status_code = 409
+    message = "Stopped before the reply was finished."
+
+
 class EngineFailedError(AppError):
     status_code = 502
     message = "The engine failed to run."

@@ -1,7 +1,8 @@
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ..engines.commands import Access, Engine
 
@@ -16,6 +17,14 @@ class RoomCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     engine: Engine = Engine.CLAUDE
     access: Access = Access.READ_ONLY
+
+
+# Surrounding spaces are dropped, so a title of only spaces is rejected.
+RoomTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class RoomUpdate(BaseModel):
+    title: RoomTitle
 
 
 class Room(BaseModel):

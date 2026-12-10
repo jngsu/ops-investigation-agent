@@ -20,6 +20,11 @@ export async function createRoom(projectId, { title, engine, access }) {
   return toRoom(data);
 }
 
+export async function renameRoom(roomId, title) {
+  const { data } = await http.patch(`/rooms/${roomId}`, { title });
+  return toRoom(data);
+}
+
 export async function deleteRoom(roomId) {
   await http.delete(`/rooms/${roomId}`);
 }

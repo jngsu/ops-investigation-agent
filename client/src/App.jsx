@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { READ_ONLY } from "./access.js";
 import { errorText } from "./api/errors.js";
 import { createProject, deleteProject, listProjects, renameProject } from "./api/projects.js";
-import { createRoom, deleteRoom, listMessages, listRooms, streamMessage } from "./api/rooms.js";
+import { createRoom, deleteRoom, listMessages, listRooms, renameRoom, streamMessage } from "./api/rooms.js";
 import { getSettings } from "./api/settings.js";
 import ChatPanel from "./components/ChatPanel.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -112,6 +112,16 @@ export default function App({ onLogout }) {
     }
   }
 
+  async function changeRoomTitle(id, title) {
+    const updated = await renameRoom(id, title);
+    setRoomsByProject((prev) => ({
+      ...prev,
+      [updated.projectId]: (prev[updated.projectId] ?? []).map((item) =>
+        item.id === id ? updated : item,
+      ),
+    }));
+  }
+
   async function removeRoom(id) {
     await deleteRoom(id);
     setRoomsByProject((prev) =>
@@ -199,6 +209,7 @@ export default function App({ onLogout }) {
         onAddProject={addProject}
         onRenameProject={changeProjectName}
         onRemoveProject={removeProject}
+        onRenameRoom={changeRoomTitle}
         onRemoveRoom={removeRoom}
         onLogout={onLogout}
         open={sidebarOpen}

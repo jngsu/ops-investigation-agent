@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 from fastapi.responses import StreamingResponse
 
 from ...repositories import room as room_repository
-from ...schemas.room import Message, MessageCreate
+from ...schemas.room import Message, MessageCreate, Room, RoomUpdate
 from ...services import room as room_service
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -13,6 +13,11 @@ STREAM_HEADERS = {
     "Cache-Control": "no-cache",
     "X-Accel-Buffering": "no",  # tells nginx to pass lines through as they come
 }
+
+
+@router.patch("/{room_id}")
+def rename_room(room_id: int, body: RoomUpdate) -> Room:
+    return room_repository.rename_room(room_id, body.title)
 
 
 @router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)

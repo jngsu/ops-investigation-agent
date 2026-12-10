@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FULL } from "../access.js";
 import { errorText } from "../api/errors.js";
 import { engineLabel } from "../engines.js";
@@ -30,15 +30,16 @@ function EditButton({ label, onClick }) {
   );
 }
 
-function ProjectNameForm({ project, onSubmit, onCancel }) {
-  const [name, setName] = useState(project.name);
+// 프로젝트 이름과 채팅방 이름을 그 자리에서 고치는 양식.
+function NameForm({ initial, label, maxLength, onSubmit, onCancel }) {
+  const [name, setName] = useState(initial);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
     const next = name.trim();
-    if (!next || next === project.name) return onCancel();
+    if (!next || next === initial) return onCancel();
     setSaving(true);
     try {
       await onSubmit(next);
@@ -54,8 +55,8 @@ function ProjectNameForm({ project, onSubmit, onCancel }) {
         value={name}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && onCancel()}
-        aria-label="프로젝트 이름"
-        maxLength={100}
+        aria-label={label}
+        maxLength={maxLength}
         autoFocus
         className="w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none focus:border-emerald-400/40 md:text-[13px]"
       />
@@ -176,13 +177,8 @@ function ProjectForm({ onSubmit, onCancel }) {
   );
 }
 
-function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRemoveRoom }) {
-  const itemClass = (selected) =>
-    `flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${
-      selected
-        ? "bg-white/[0.07] text-zinc-100"
-        : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-    }`;
+function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, onRemoveRoom }) {
+  const [renamingId, setRenamingId] = useState(null);
 
   return (
     <div className="mt-1 mb-2 ml-[1.625rem] space-y-0.5 border-l border-white/10 pl-3">
@@ -191,13 +187,36 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRemoveRoom })
       )}
       {rooms.map((room) => {
         const selected = room.id === roomId;
+        if (room.id === renamingId) {
+          return (
+            <NameForm
+              key={room.id}
+              initial={room.title}
+              label="채팅방 이름"
+              maxLength={200}
+              onSubmit={async (title) => {
+                await onRenameRoom(room.id, title);
+                setRenamingId(null);
+              }}
+              onCancel={() => setRenamingId(null)}
+            />
+          );
+        }
         return (
-          <div key={room.id} className="flex items-center gap-1">
+          // 버튼은 마우스를 올리면 나온다. 마우스가 없는 기기에서는 보고 있는 채팅방에만 나온다.
+          <div
+            key={room.id}
+            className={`group flex items-center rounded-lg pr-1 transition-colors ${
+              selected
+                ? "bg-white/[0.07] text-zinc-100"
+                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+            }`}
+          >
             <button
               type="button"
               onClick={() => onSelectRoom(room.id)}
               aria-current={selected ? "true" : undefined}
-              className={`min-w-0 flex-1 ${itemClass(selected)}`}
+              className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left text-[13px]"
             >
               <span className="min-w-0 flex-1 truncate">{room.title}</span>
               {pendingRoomIds.includes(room.id) && (
@@ -212,16 +231,62 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRemoveRoom })
                 {engineLabel(room.engine)}
               </span>
             </button>
-            {selected && (
-              <RemoveButton
-                label="채팅방 삭제"
-                onClick={() => onRemoveRoom(room)}
-              />
-            )}
+            <div
+              className={`shrink-0 items-center group-hover:flex group-focus-within:flex ${
+                selected ? "flex" : "hidden"
+              }`}
+            >
+              <EditButton label="채팅방 이름 바꾸기" onClick={() => setRenamingId(room.id)} />
+              <RemoveButton label="채팅방 삭제" onClick={() => onRemoveRoom(room)} />
+            </div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+const DEFAULT_WIDTH = 288;
+const MIN_WIDTH = 220;
+const MAX_WIDTH = 560;
+const WIDTH_KEY = "ops.sidebarWidth";
+
+function clampWidth(value) {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+}
+
+function savedWidth() {
+  try {
+    const value = Number(localStorage.getItem(WIDTH_KEY));
+    return value ? clampWidth(value) : DEFAULT_WIDTH;
+  } catch {
+    return DEFAULT_WIDTH;
+  }
+}
+
+// 사이드바 오른쪽 끝의 손잡이. 끌면 폭이 바뀌고, 두 번 누르면 기본 폭으로 돌아간다.
+// 데스크톱 화면에서만 보인다.
+function ResizeHandle({ onResize, onReset }) {
+  const [dragging, setDragging] = useState(false);
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="사이드바 폭 조절"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragging(true);
+      }}
+      onPointerMove={(event) => dragging && onResize(event.clientX)}
+      onPointerUp={() => setDragging(false)}
+      onPointerCancel={() => setDragging(false)}
+      onDoubleClick={onReset}
+      className={`absolute inset-y-0 -right-1 z-10 hidden w-2 cursor-col-resize touch-none transition-colors md:block ${
+        dragging ? "bg-emerald-400/30" : "hover:bg-white/10"
+      }`}
+    />
   );
 }
 
@@ -238,6 +303,7 @@ export default function Sidebar({
   onAddProject,
   onRenameProject,
   onRemoveProject,
+  onRenameRoom,
   onRemoveRoom,
   onLogout,
   open,
@@ -247,6 +313,15 @@ export default function Sidebar({
   const [renamingId, setRenamingId] = useState(null);
   // 삭제하기 전에 한 번 더 물어볼 내용. { title, message, action }
   const [confirming, setConfirming] = useState(null);
+  const [width, setWidth] = useState(savedWidth);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WIDTH_KEY, String(width));
+    } catch {
+      // 저장하지 못해도 이번 화면에서는 폭이 그대로 적용된다.
+    }
+  }, [width]);
 
   async function addProject(values) {
     await onAddProject(values);
@@ -262,10 +337,15 @@ export default function Sidebar({
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-white/5 bg-zinc-950 transition-transform duration-200 md:static md:translate-x-0 md:bg-zinc-950/60 ${
+        style={{ "--sidebar-width": `${width}px` }}
+        className={`fixed inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col border-r border-white/5 bg-zinc-950 transition-transform duration-200 md:relative md:w-(--sidebar-width) md:translate-x-0 md:bg-zinc-950/60 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
+        <ResizeHandle
+          onResize={(x) => setWidth(clampWidth(x))}
+          onReset={() => setWidth(DEFAULT_WIDTH)}
+        />
         <div className="flex items-center gap-2.5 px-5 py-5">
           <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 font-mono text-xs font-bold text-zinc-950">
             {">_"}
@@ -314,8 +394,10 @@ export default function Sidebar({
             return (
               <div key={project.id}>
                 {renamingId === project.id ? (
-                  <ProjectNameForm
-                    project={project}
+                  <NameForm
+                    initial={project.name}
+                    label="프로젝트 이름"
+                    maxLength={100}
                     onSubmit={async (name) => {
                       await onRenameProject(project.id, name);
                       setRenamingId(null);
@@ -391,6 +473,7 @@ export default function Sidebar({
                     roomId={selected ? roomId : undefined}
                     pendingRoomIds={pendingRoomIds}
                     onSelectRoom={(id) => onSelectRoom(project.id, id)}
+                    onRenameRoom={onRenameRoom}
                     onRemoveRoom={(room) =>
                       setConfirming({
                         title: "채팅방을 삭제할까요?",

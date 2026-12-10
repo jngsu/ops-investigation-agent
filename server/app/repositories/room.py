@@ -26,6 +26,14 @@ def create_room(project_id: int, title: str, engine: str, access: str) -> Room:
     return room
 
 
+def rename_room(room_id: int, title: str) -> Room:
+    with session_scope() as session:
+        result = session.execute(update(Room).where(Room.id == room_id).values(title=title))
+    if result.rowcount == 0:
+        raise RoomNotFoundError()
+    return get_room(room_id)
+
+
 def delete_room(room_id: int) -> None:
     # Messages go with it through ON DELETE CASCADE.
     with session_scope() as session:

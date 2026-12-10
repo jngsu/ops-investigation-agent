@@ -4,7 +4,7 @@ import { errorText } from "../api/errors.js";
 const MIN_PASSWORD_LENGTH = 8;
 
 const inputClass =
-  "w-full rounded-xl border border-white/10 bg-zinc-900 px-3.5 py-2.5 text-base text-zinc-100 outline-none transition-colors placeholder:text-zinc-400 focus:border-emerald-400/40 md:text-sm";
+  "w-full rounded-xl border border-white/10 bg-surface px-3.5 py-2.5 text-base text-zinc-100 outline-none transition-colors placeholder:text-zinc-400 focus:border-emerald-400/40 md:text-sm";
 
 function Field({ label, hint, children }) {
   return (
@@ -149,7 +149,7 @@ function SubmitButton({ disabled, children }) {
     <button
       type="submit"
       disabled={disabled}
-      className="w-full rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 px-4 py-2.5 font-medium text-zinc-950 transition-opacity disabled:opacity-30"
+      className="w-full rounded-xl bg-emerald-400 px-4 py-2.5 font-medium text-zinc-950 transition-colors enabled:hover:bg-emerald-300 disabled:opacity-30"
     >
       {children}
     </button>
@@ -159,19 +159,19 @@ function SubmitButton({ disabled, children }) {
 // mode: "setup"(비밀번호를 처음 정함) 또는 "login".
 export default function LoginScreen({ mode, onSetUp, onLogIn }) {
   return (
-    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-zinc-950 px-4 font-sans text-sm text-zinc-200 antialiased">
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-base px-4 font-sans text-sm text-zinc-200 antialiased">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-48 h-96 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.13),transparent_70%)]"
+        className="pointer-events-none absolute inset-x-0 -top-48 h-96 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.07),transparent_70%)]"
       />
       <div className="relative w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 font-mono text-xs font-bold text-zinc-950">
+          <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-300 to-emerald-500 font-mono text-xs font-bold text-zinc-950">
             {">_"}
           </div>
           <span className="font-semibold tracking-tight text-zinc-100">Ops Agent</span>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-zinc-900/60 p-6 shadow-2xl shadow-black/40 backdrop-blur">
+        <div className="rounded-2xl border border-white/10 bg-surface/60 p-6 shadow-2xl shadow-black/40 backdrop-blur">
           {mode === "setup" ? <SetupForm onSubmit={onSetUp} /> : <LoginForm onSubmit={onLogIn} />}
         </div>
       </div>

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { FULL } from "../access.js";
 import { errorText } from "../api/errors.js";
 import { engineLabel } from "../engines.js";
 import ConfirmDialog from "./ConfirmDialog.jsx";
+import EngineIcon from "./EngineIcon.jsx";
 import FolderPicker from "./FolderPicker.jsx";
+import UnlockedIcon from "./UnlockedIcon.jsx";
 
 function PlusIcon() {
   return (
@@ -57,7 +60,7 @@ function NameForm({ initial, label, maxLength, onSubmit, onCancel }) {
         aria-label={label}
         maxLength={maxLength}
         autoFocus
-        className="w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none focus:border-emerald-400/40 md:text-[13px]"
+        className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2 text-base text-zinc-100 outline-none focus:border-emerald-400/40 md:text-[13px]"
       />
       {error && <p className="px-1 text-[12px] text-rose-300">{error}</p>}
       <div className="flex justify-end gap-2">
@@ -122,11 +125,34 @@ function ProjectForm({ onSubmit, onCancel }) {
     }
   }
 
-  const inputClass =
-    "w-full rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-emerald-400/40 md:text-[13px]";
+  useEffect(() => {
+    // 폴더 선택 창이 떠 있을 때의 Escape는 그 창을 닫는 데 쓴다.
+    if (picking) return undefined;
+    function closeOnEscape(event) {
+      if (event.key === "Escape") onCancel();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [picking, onCancel]);
 
-  return (
-    <form onSubmit={submit} className="mx-3 mb-3 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+  const inputClass =
+    "w-full rounded-lg border border-white/10 bg-base px-3 py-2.5 text-base text-zinc-100 outline-none placeholder:text-zinc-400 focus:border-emerald-400/40 md:text-[13px]";
+
+  // 사이드바 안에 그리면 사이드바 영역에 갇히므로 화면 전체(body)에 그린다.
+  return createPortal(
+    <div
+      className="fixed inset-0 z-40 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={onCancel}
+    >
+    <form
+      onSubmit={submit}
+      role="dialog"
+      aria-modal="true"
+      aria-label="프로젝트 추가"
+      onClick={(event) => event.stopPropagation()}
+      className="w-full max-w-sm space-y-3 rounded-2xl border border-white/10 bg-surface p-5 font-sans text-sm text-zinc-200 shadow-2xl"
+    >
+      <h2 className="font-semibold text-zinc-100">프로젝트 추가</h2>
       <input
         value={name}
         onChange={(event) => setName(event.target.value)}
@@ -135,22 +161,28 @@ function ProjectForm({ onSubmit, onCancel }) {
         autoFocus
         className={inputClass}
       />
-      <input
-        value={path}
-        onChange={(event) => setPath(event.target.value)}
-        placeholder="/폴더/절대/경로"
-        aria-label="폴더 경로"
-        spellCheck={false}
-        autoCapitalize="off"
-        className={`${inputClass} font-mono`}
-      />
-      <button
-        type="button"
-        onClick={() => setPicking(true)}
-        className="w-full rounded-lg border border-white/10 px-3 py-2 text-[13px] text-zinc-300 hover:bg-white/5"
-      >
-        폴더 찾아보기
-      </button>
+      <div className="flex gap-2">
+        <input
+          value={path}
+          onChange={(event) => setPath(event.target.value)}
+          placeholder="/폴더/절대/경로"
+          aria-label="폴더 경로"
+          spellCheck={false}
+          autoCapitalize="off"
+          className={`${inputClass} min-w-0 flex-1 font-mono`}
+        />
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          aria-label="폴더 찾아보기"
+          title="폴더 찾아보기"
+          className="grid w-11 shrink-0 place-items-center rounded-lg border border-white/10 text-zinc-300 hover:bg-white/5"
+        >
+          <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+            <path d="M1.5 4.5a1 1 0 011-1h3.2l1.3 1.5h6.5a1 1 0 011 1v6a1 1 0 01-1 1h-11a1 1 0 01-1-1v-7.5z" />
+          </svg>
+        </button>
+      </div>
       <p className="text-[11px] leading-relaxed text-zinc-400">
         서버가 떠 있는 컴퓨터의 폴더예요. 경로를 직접 적어도 됩니다.
       </p>
@@ -160,19 +192,36 @@ function ProjectForm({ onSubmit, onCancel }) {
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg px-3 py-1.5 text-[13px] text-zinc-400 hover:bg-white/5"
+          className="rounded-lg px-4 py-2 text-[13px] text-zinc-300 hover:bg-white/5"
         >
           취소
         </button>
         <button
           type="submit"
           disabled={!name.trim() || !path.trim() || saving}
-          className="rounded-lg bg-emerald-400/15 px-3 py-1.5 text-[13px] text-emerald-300 disabled:opacity-40"
+          className="rounded-lg bg-emerald-400/15 px-4 py-2 text-[13px] font-medium text-emerald-300 disabled:opacity-40"
         >
           추가
         </button>
       </div>
     </form>
+    </div>,
+    document.body,
+  );
+}
+
+function ChatIcon({ selected }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`size-3.5 shrink-0 ${selected ? "text-emerald-300" : "text-zinc-400"}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    >
+      <path d="M2.5 4a1.5 1.5 0 011.5-1.5h8A1.5 1.5 0 0113.5 4v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5v-2.5a1.5 1.5 0 01-1.5-1.5V4z" />
+    </svg>
   );
 }
 
@@ -180,9 +229,9 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, o
   const [renamingId, setRenamingId] = useState(null);
 
   return (
-    <div className="mt-1 mb-2 ml-[1.625rem] space-y-0.5 border-l border-white/10 pl-3">
+    <div className="space-y-0.5 border-t border-white/5 p-1.5">
       {rooms.length === 0 && (
-        <p className="px-2.5 py-2 text-[13px] text-zinc-400">아직 채팅이 없어요.</p>
+        <p className="px-2.5 py-1.5 text-[13px] text-zinc-400">아직 채팅이 없어요.</p>
       )}
       {rooms.map((room) => {
         const selected = room.id === roomId;
@@ -202,37 +251,38 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, o
           );
         }
         return (
-          // 버튼은 마우스를 올리면 나온다. 마우스가 없는 기기에서는 보고 있는 채팅방에만 나온다.
+          // 버튼은 마우스를 올리면 나온다. 마우스가 없는 기기(폰)에서는 보고 있는 채팅방에만 나온다.
           <div
             key={room.id}
             className={`group flex items-center rounded-lg pr-1 transition-colors ${
               selected
-                ? "bg-white/[0.07] text-zinc-100"
-                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                ? "bg-white/[0.08] text-zinc-100"
+                : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
             }`}
           >
             <button
               type="button"
               onClick={() => onSelectRoom(room.id)}
               aria-current={selected ? "true" : undefined}
-              className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left text-[13px]"
+              className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[13px]"
             >
+              <ChatIcon selected={selected} />
               <span className="min-w-0 flex-1 truncate">{room.title}</span>
               {pendingRoomIds.includes(room.id) && (
                 <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
               )}
+              {/* 전체 허용인 채팅방에만 열린 자물쇠를 붙인다. 로고는 본래 색 그대로 둔다. */}
+              {room.access === FULL && <UnlockedIcon />}
               <span
-                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
-                  room.access === FULL ? "bg-amber-400/10 text-amber-300" : "bg-white/5 text-zinc-400"
-                }`}
-                title={room.access === FULL ? "전체 허용" : "읽기 전용"}
+                className="grid size-5 shrink-0 place-items-center"
+                title={`${engineLabel(room.engine)} · ${room.access === FULL ? "전체 허용" : "읽기 전용"}`}
               >
-                {engineLabel(room.engine)}
+                <EngineIcon engine={room.engine} className="size-3.5" />
               </span>
             </button>
             <div
-              className={`shrink-0 items-center group-hover:flex group-focus-within:flex ${
-                selected ? "flex" : "hidden"
+              className={`hidden shrink-0 items-center group-hover:flex group-has-focus-visible:flex ${
+                selected ? "[@media(hover:none)]:flex" : ""
               }`}
             >
               <EditButton label="채팅방 이름 바꾸기" onClick={() => setRenamingId(room.id)} />
@@ -337,7 +387,7 @@ export default function Sidebar({
       )}
       <aside
         style={{ "--sidebar-width": `${width}px` }}
-        className={`fixed inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col border-r border-white/5 bg-zinc-950 transition-transform duration-200 md:relative md:w-(--sidebar-width) md:translate-x-0 md:bg-zinc-950/60 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col border-r border-white/5 bg-base transition-transform duration-200 md:relative md:w-(--sidebar-width) md:translate-x-0 md:bg-base/60 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -346,7 +396,7 @@ export default function Sidebar({
           onReset={() => setWidth(DEFAULT_WIDTH)}
         />
         <div className="flex items-center gap-2.5 px-5 py-5">
-          <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 font-mono text-xs font-bold text-zinc-950">
+          <div className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-300 to-emerald-500 font-mono text-xs font-bold text-zinc-950">
             {">_"}
           </div>
           <span className="font-semibold tracking-tight text-zinc-100">Ops Agent</span>
@@ -378,7 +428,7 @@ export default function Sidebar({
 
         {adding && <ProjectForm onSubmit={addProject} onCancel={() => setAdding(false)} />}
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
           {projects.length === 0 && !adding && (
             <p className="px-2 py-3 text-[13px] leading-relaxed text-zinc-400">
               아직 프로젝트가 없어요. 위의 + 버튼으로 조사할 폴더를 추가하세요.
@@ -391,7 +441,13 @@ export default function Sidebar({
             const rooms = roomsByProject[project.id];
             const drafting = selected && roomId === null;
             return (
-              <div key={project.id}>
+              // 프로젝트 하나가 상자 하나다. 펼치면 그 안에 채팅방들이 들어간다.
+              <div
+                key={project.id}
+                className={`rounded-xl border border-white/10 transition-colors ${
+                  expanded ? "bg-white/[0.025]" : ""
+                }`}
+              >
                 {renamingId === project.id ? (
                   <NameForm
                     initial={project.name}
@@ -404,17 +460,26 @@ export default function Sidebar({
                     onCancel={() => setRenamingId(null)}
                   />
                 ) : (
-                <div
-                  className={`flex items-center gap-1 rounded-xl pr-1.5 transition-colors ${
-                    selected ? "bg-white/[0.04]" : "hover:bg-white/[0.04]"
-                  }`}
-                >
+                <div className="group flex items-center gap-0.5 rounded-xl pr-1.5 transition-colors hover:bg-white/[0.04]">
                   <button
                     type="button"
                     onClick={() => onToggleProject(project.id)}
                     aria-expanded={expanded}
-                    className="flex min-w-0 flex-1 items-center gap-3 px-2.5 py-2.5 text-left"
+                    className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pr-1 pl-2 text-left"
                   >
+                    <svg
+                      viewBox="0 0 16 16"
+                      className={`size-3 shrink-0 text-zinc-400 transition-transform ${
+                        expanded ? "rotate-90" : ""
+                      }`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M6 3.5L10.5 8 6 12.5" />
+                    </svg>
                     <span
                       className={`grid size-8 shrink-0 place-items-center rounded-lg font-mono text-xs uppercase ${
                         selected ? "bg-emerald-400/15 text-emerald-300" : "bg-white/5 text-zinc-400"
@@ -424,7 +489,7 @@ export default function Sidebar({
                     </span>
                     <span className="min-w-0">
                       <span
-                        className={`block truncate font-medium ${
+                        className={`block truncate font-semibold ${
                           selected ? "text-zinc-100" : "text-zinc-300"
                         }`}
                       >
@@ -435,10 +500,13 @@ export default function Sidebar({
                       </span>
                     </span>
                   </button>
-                  {expanded && (
+                  {/* 마우스를 올리면 나온다. 마우스가 없는 기기(폰)에서는 펼친 프로젝트에 나온다. */}
+                  <div
+                    className={`hidden shrink-0 items-center group-hover:flex group-has-focus-visible:flex ${
+                      expanded ? "[@media(hover:none)]:flex" : ""
+                    }`}
+                  >
                     <EditButton label="이름 바꾸기" onClick={() => setRenamingId(project.id)} />
-                  )}
-                  {expanded && (
                     <RemoveButton
                       label="프로젝트 삭제"
                       onClick={() =>
@@ -449,7 +517,7 @@ export default function Sidebar({
                         })
                       }
                     />
-                  )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => onNewChat(project.id)}

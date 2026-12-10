@@ -52,7 +52,7 @@ export default function FolderPicker({ onSelect, onClose }) {
         aria-modal="true"
         aria-label="폴더 선택"
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[80dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 font-sans text-sm text-zinc-200 shadow-2xl"
+        className="flex max-h-[80dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface font-sans text-sm text-zinc-200 shadow-2xl"
       >
         <div className="border-b border-white/10 px-4 py-3">
           <div className="text-[13px] font-medium text-zinc-100">폴더 선택</div>
@@ -113,7 +113,7 @@ export default function FolderPicker({ onSelect, onClose }) {
             type="button"
             disabled={!listing}
             onClick={() => onSelect(listing.path)}
-            className="rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 px-4 py-2 text-[13px] font-medium text-zinc-950 disabled:opacity-40"
+            className="rounded-lg bg-emerald-400 px-4 py-2 text-[13px] font-medium text-zinc-950 transition-colors enabled:hover:bg-emerald-300 disabled:opacity-40"
           >
             이 폴더 선택
           </button>

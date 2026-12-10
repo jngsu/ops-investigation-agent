@@ -49,7 +49,7 @@ export default function AuthGate({ children }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-zinc-950 px-4 font-sans text-sm text-zinc-400 antialiased">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-base px-4 font-sans text-sm text-zinc-400 antialiased">
       {state === "checking" ? (
         "확인하는 중…"
       ) : (

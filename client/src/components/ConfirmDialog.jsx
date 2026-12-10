@@ -22,7 +22,7 @@ export default function ConfirmDialog({ title, message, confirmLabel = "삭제",
         aria-modal="true"
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-900 p-5 font-sans text-sm text-zinc-200 shadow-2xl"
+        className="w-full max-w-sm rounded-2xl border border-white/10 bg-surface p-5 font-sans text-sm text-zinc-200 shadow-2xl"
       >
         <h2 className="font-semibold text-zinc-100">{title}</h2>
         {message && <p className="mt-2 leading-relaxed break-words text-zinc-300">{message}</p>}

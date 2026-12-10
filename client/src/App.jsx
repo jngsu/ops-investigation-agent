@@ -242,10 +242,10 @@ export default function App({ onLogout }) {
   }
 
   return (
-    <div className="relative flex h-dvh overflow-hidden bg-zinc-950 font-sans text-sm text-zinc-200 antialiased">
+    <div className="relative flex h-dvh overflow-hidden bg-base font-sans text-sm text-zinc-200 antialiased">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-48 h-96 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.13),transparent_70%)]"
+        className="pointer-events-none absolute inset-x-0 -top-48 h-96 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.07),transparent_70%)]"
       />
       <Sidebar
         projects={projects}

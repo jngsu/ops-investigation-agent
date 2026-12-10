@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCESS_LEVELS, FULL } from "../access.js";
 import { ENGINES, engineLabel } from "../engines.js";
+import EngineIcon from "./EngineIcon.jsx";
 import Markdown from "./Markdown.jsx";
+import UnlockedIcon from "./UnlockedIcon.jsx";
 
 const SUGGESTIONS = [
   "최근 에러 로그의 원인을 찾아 줘",
@@ -15,7 +17,7 @@ function Message({ message }) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-white/[0.08] px-4 py-2.5 leading-relaxed text-zinc-100">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-emerald-400/20 bg-emerald-400/15 px-4 py-2.5 leading-relaxed text-emerald-50">
           {message.text}
         </div>
       </div>
@@ -69,10 +71,11 @@ function Picker({ label, options, value, onChange }) {
             aria-checked={selected}
             disabled={option.disabled}
             onClick={() => onChange(option.id)}
-            className={`rounded-full px-4 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               selected ? "bg-white/10 text-zinc-100" : "text-zinc-400 enabled:hover:text-zinc-300"
             }`}
           >
+            {option.icon}
             {option.label}
           </button>
         );
@@ -83,7 +86,8 @@ function Picker({ label, options, value, onChange }) {
 
 function FullAccessBadge() {
   return (
-    <span className="shrink-0 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-300">
+    <span className="flex shrink-0 items-center gap-1 rounded-md border border-rose-400/25 bg-rose-400/10 px-2 py-0.5 text-[11px] text-rose-300">
+      <UnlockedIcon className="size-2.5" />
       전체 허용
     </span>
   );
@@ -175,7 +179,8 @@ export default function ChatPanel({
         {room && (
           <span className="ml-auto flex shrink-0 items-center gap-1.5">
             {access === FULL && <FullAccessBadge />}
-            <span className="rounded-md border border-emerald-400/20 bg-emerald-400/5 px-2 py-0.5 text-[11px] text-emerald-300">
+            <span className="flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-300">
+              <EngineIcon engine={engine} className="size-3" />
               {engineLabel(engine)}
             </span>
           </span>
@@ -213,7 +218,10 @@ export default function ChatPanel({
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 <Picker
                   label="AI 엔진"
-                  options={ENGINES}
+                  options={ENGINES.map((item) => ({
+                    ...item,
+                    icon: <EngineIcon engine={item.id} />,
+                  }))}
                   value={draftEngine}
                   onChange={onDraftEngineChange}
                 />
@@ -225,7 +233,8 @@ export default function ChatPanel({
                 />
               </div>
               {draftAccess === FULL ? (
-                <p className="mx-auto mt-3 max-w-md rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-[12px] leading-relaxed text-amber-200">
+                <p className="mx-auto mt-3 max-w-md rounded-xl border border-rose-400/20 bg-white/[0.03] px-4 py-2.5 text-[12px] leading-relaxed text-zinc-300">
+                  <UnlockedIcon className="mr-1.5 inline size-3 align-[-1px]" />
                   이 채팅의 AI는 이 컴퓨터에서 승인 없이 모든 명령을 실행할 수 있어요. 파일 수정과
                   삭제, 원격 서버와 DB 접속이 포함됩니다.
                 </p>
@@ -245,7 +254,7 @@ export default function ChatPanel({
                     key={text}
                     type="button"
                     onClick={() => useSuggestion(text)}
-                    className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[13px] text-zinc-300 transition-colors hover:border-emerald-400/40 hover:bg-emerald-400/5 hover:text-zinc-100"
+                    className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-[13px] text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-zinc-100"
                   >
                     {text}
                   </button>
@@ -263,7 +272,7 @@ export default function ChatPanel({
             event.preventDefault();
             send();
           }}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-white/10 bg-zinc-900/80 p-2 shadow-2xl shadow-black/40 backdrop-blur transition-colors focus-within:border-emerald-400/40"
+          className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-white/10 bg-surface/80 p-2 shadow-2xl shadow-black/40 backdrop-blur transition-colors focus-within:border-emerald-400/40"
         >
           <textarea
             ref={inputRef}
@@ -293,7 +302,7 @@ export default function ChatPanel({
               type="submit"
               disabled={!input.trim() || !project}
               aria-label="전송"
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-zinc-950 transition-opacity disabled:opacity-30"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400 text-zinc-950 transition-colors enabled:hover:bg-emerald-300 disabled:opacity-30"
             >
               <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M10 16V4M5 9l5-5 5 5" />

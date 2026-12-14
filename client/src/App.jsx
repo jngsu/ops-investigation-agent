@@ -9,6 +9,7 @@ import {
   listMessages,
   listRooms,
   renameRoom,
+  saveRoomOrder,
   stopRoom,
   streamMessage,
 } from "./api/rooms.js";
@@ -80,7 +81,7 @@ export default function App({ onLogout }) {
     function onTouchStart(event) {
       // 옆으로 스크롤되는 곳(코드, 표), 입력칸, 떠 있는 창에서 시작한 동작은 건드리지 않는다.
       const skip = event.target.closest?.(
-        "pre, .markdown-table, input, textarea, [role='dialog'], [role='alertdialog']",
+        "pre, .markdown-table, input, textarea, [data-drag-handle], [role='dialog'], [role='alertdialog']",
       );
       const touch = event.touches[0];
       start = event.touches.length === 1 && !skip ? { x: touch.clientX, y: touch.clientY } : null;
@@ -174,6 +175,19 @@ export default function App({ onLogout }) {
         item.id === id ? updated : item,
       ),
     }));
+  }
+
+  // 화면의 순서를 먼저 바꾸고 저장한다. 저장하지 못했으면 서버의 순서로 되돌린다.
+  function reorderRooms(ownerId, roomIds) {
+    setRoomsByProject((prev) => {
+      const byId = new Map((prev[ownerId] ?? []).map((item) => [item.id, item]));
+      return { ...prev, [ownerId]: roomIds.map((id) => byId.get(id)).filter(Boolean) };
+    });
+    saveRoomOrder(ownerId, roomIds).catch(() =>
+      listRooms(ownerId)
+        .then((loaded) => setRoomsByProject((prev) => ({ ...prev, [ownerId]: loaded })))
+        .catch(() => {}),
+    );
   }
 
   async function removeRoom(id) {
@@ -298,6 +312,7 @@ export default function App({ onLogout }) {
         onRemoveProject={removeProject}
         onRenameRoom={changeRoomTitle}
         onRemoveRoom={removeRoom}
+        onReorderRooms={reorderRooms}
         onLogout={onLogout}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

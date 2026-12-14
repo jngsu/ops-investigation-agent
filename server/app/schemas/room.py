@@ -38,6 +38,11 @@ class Room(BaseModel):
     created_at: datetime
 
 
+class RoomOrder(BaseModel):
+    # Every room of the project, in the order to show them.
+    room_ids: list[int]
+
+
 class RoomStatus(BaseModel):
     # True while the engine is still working on a message in this room.
     running: bool

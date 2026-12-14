@@ -21,6 +21,11 @@ export async function createRoom(projectId, { title, engine, access }) {
   return toRoom(data);
 }
 
+// 프로젝트의 채팅방 전체를 보여 줄 순서대로 넘긴다.
+export async function saveRoomOrder(projectId, roomIds) {
+  await http.put(`/projects/${projectId}/rooms/order`, { room_ids: roomIds });
+}
+
 export async function renameRoom(roomId, title) {
   const { data } = await http.patch(`/rooms/${roomId}`, { title });
   return toRoom(data);

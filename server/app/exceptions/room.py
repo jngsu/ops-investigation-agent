@@ -14,3 +14,8 @@ class FullAccessDisabledError(AppError):
 class RoomBusyError(AppError):
     status_code = 409
     message = "This chat is still working on the previous message."
+
+
+class RoomOrderInvalidError(AppError):
+    status_code = 409
+    message = "The chat list has changed. Reload and try again."

@@ -1,15 +1,19 @@
 from collections.abc import Sequence
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from ..db.session import session_scope
-from ..exceptions.room import RoomNotFoundError
+from ..exceptions.room import RoomNotFoundError, RoomOrderInvalidError
 from ..models.room import Message, MessageImage, Room
 
 
 def list_rooms(project_id: int) -> list[Room]:
     with session_scope() as session:
-        query = select(Room).where(Room.project_id == project_id).order_by(Room.id.desc())
+        query = (
+            select(Room)
+            .where(Room.project_id == project_id)
+            .order_by(Room.position, Room.id.desc())
+        )
         return list(session.scalars(query))
 
 
@@ -22,10 +26,28 @@ def get_room(room_id: int) -> Room:
 
 
 def create_room(project_id: int, title: str, engine: str, access: str) -> Room:
-    room = Room(project_id=project_id, title=title, engine=engine, access=access)
     with session_scope() as session:
+        # One less than the smallest, so a new room goes to the top of the list.
+        top = session.scalar(select(func.min(Room.position)).where(Room.project_id == project_id))
+        room = Room(
+            project_id=project_id,
+            title=title,
+            engine=engine,
+            access=access,
+            position=(top or 0) - 1,
+        )
         session.add(room)
     return room
+
+
+def reorder_rooms(project_id: int, room_ids: Sequence[int]) -> None:
+    """Put the project's rooms in the given order. The ids must be exactly the project's rooms."""
+    with session_scope() as session:
+        existing = set(session.scalars(select(Room.id).where(Room.project_id == project_id)))
+        if len(room_ids) != len(existing) or set(room_ids) != existing:
+            raise RoomOrderInvalidError()
+        for position, room_id in enumerate(room_ids):
+            session.execute(update(Room).where(Room.id == room_id).values(position=position))
 
 
 def rename_room(room_id: int, title: str) -> Room:

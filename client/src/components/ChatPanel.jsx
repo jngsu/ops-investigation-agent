@@ -188,7 +188,14 @@ export default function ChatPanel({
   }
 
   function handlePaste(event) {
-    const files = [...event.clipboardData.files];
+    // 브라우저에 따라 붙여 넣은 이미지가 files에 없고 items에만 있다.
+    let files = [...event.clipboardData.files];
+    if (files.length === 0) {
+      files = [...event.clipboardData.items]
+        .filter((item) => item.kind === "file")
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+    }
     if (!files.some((file) => file.type.startsWith("image/"))) return;
     event.preventDefault();
     attach(files);

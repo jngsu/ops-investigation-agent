@@ -3,7 +3,7 @@ from fastapi import APIRouter, status
 from ...repositories import project as project_repository
 from ...repositories import room as room_repository
 from ...schemas.project import Project, ProjectCreate, ProjectUpdate
-from ...schemas.room import Room, RoomCreate
+from ...schemas.room import Room, RoomCreate, RoomOrder
 from ...services import project as project_service
 from ...services import room as room_service
 
@@ -39,3 +39,9 @@ def list_rooms(project_id: int) -> list[Room]:
 @router.post("/{project_id}/rooms", status_code=status.HTTP_201_CREATED)
 def create_room(project_id: int, body: RoomCreate) -> Room:
     return room_service.create_room(project_id, body.title, body.engine, body.access)
+
+
+@router.put("/{project_id}/rooms/order", status_code=status.HTTP_204_NO_CONTENT)
+def reorder_rooms(project_id: int, body: RoomOrder) -> None:
+    project_repository.get_project(project_id)
+    room_repository.reorder_rooms(project_id, body.room_ids)

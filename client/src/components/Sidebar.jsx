@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FULL } from "../access.js";
 import { errorText } from "../api/errors.js";
@@ -225,16 +225,113 @@ function ChatIcon({ selected }) {
   );
 }
 
-function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, onRemoveRoom }) {
+// 채팅방 줄 사이의 간격(space-y-0.5).
+const ROW_GAP = 2;
+
+function moved(list, from, to) {
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+// 채팅방을 끌어서 옮기는 손잡이. 손잡이를 잡았을 때만 끌리므로 목록 스크롤과 겹치지 않는다.
+function DragHandle({ onStart, onMove, onEnd, onStep }) {
+  return (
+    <button
+      type="button"
+      data-drag-handle
+      aria-label="순서 바꾸기"
+      title="끌어서 순서 바꾸기"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        onStart(event.clientY);
+      }}
+      onPointerMove={(event) => onMove(event.clientY)}
+      onPointerUp={() => onEnd(true)}
+      onPointerCancel={() => onEnd(false)}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onStep(event.key === "ArrowUp" ? -1 : 1);
+      }}
+      className="grid size-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-zinc-100 active:cursor-grabbing"
+    >
+      <svg viewBox="0 0 16 16" className="size-3" fill="currentColor">
+        <circle cx="5.5" cy="4" r="1.2" />
+        <circle cx="10.5" cy="4" r="1.2" />
+        <circle cx="5.5" cy="8" r="1.2" />
+        <circle cx="10.5" cy="8" r="1.2" />
+        <circle cx="5.5" cy="12" r="1.2" />
+        <circle cx="10.5" cy="12" r="1.2" />
+      </svg>
+    </button>
+  );
+}
+
+function RoomList({
+  rooms,
+  roomId,
+  pendingRoomIds,
+  onSelectRoom,
+  onRenameRoom,
+  onRemoveRoom,
+  onReorder,
+}) {
   const [renamingId, setRenamingId] = useState(null);
+  // 끌고 있는 채팅방. from은 원래 자리, to는 지금 놓으면 갈 자리, dy는 움직인 거리(px).
+  const [drag, setDrag] = useState(null);
+  const listRef = useRef(null);
+
+  function startDrag(index, y) {
+    const row = listRef.current.querySelector(`[data-room-index="${index}"]`);
+    setDrag({ from: index, to: index, dy: 0, startY: y, step: row.offsetHeight + ROW_GAP });
+  }
+
+  function moveDrag(y) {
+    setDrag((prev) => {
+      if (!prev) return prev;
+      const dy = y - prev.startY;
+      const to = Math.min(rooms.length - 1, Math.max(0, prev.from + Math.round(dy / prev.step)));
+      return { ...prev, dy, to };
+    });
+  }
+
+  function endDrag(commit) {
+    if (drag && commit && drag.to !== drag.from) {
+      onReorder(moved(rooms, drag.from, drag.to).map((room) => room.id));
+    }
+    setDrag(null);
+  }
+
+  // 키보드로는 손잡이에서 위아래 화살표로 한 칸씩 옮긴다.
+  function step(index, direction) {
+    const to = index + direction;
+    if (to < 0 || to >= rooms.length) return;
+    onReorder(moved(rooms, index, to).map((room) => room.id));
+  }
+
+  // 끄는 동안 각 줄이 있어야 할 자리. 끌리는 줄은 손가락을 따라가고, 사이의 줄은 한 칸씩 비킨다.
+  function rowStyle(index) {
+    if (!drag) return undefined;
+    if (index === drag.from) return { transform: `translateY(${drag.dy}px)` };
+    if (drag.from < drag.to && index > drag.from && index <= drag.to) {
+      return { transform: `translateY(${-drag.step}px)` };
+    }
+    if (drag.from > drag.to && index >= drag.to && index < drag.from) {
+      return { transform: `translateY(${drag.step}px)` };
+    }
+    return undefined;
+  }
 
   return (
-    <div className="space-y-0.5 border-t border-white/5 p-1.5">
+    <div ref={listRef} className="space-y-0.5 border-t border-white/5 p-1.5">
       {rooms.length === 0 && (
         <p className="px-2.5 py-1.5 text-[13px] text-zinc-400">아직 채팅이 없어요.</p>
       )}
-      {rooms.map((room) => {
+      {rooms.map((room, index) => {
         const selected = room.id === roomId;
+        const dragging = drag?.from === index;
         if (room.id === renamingId) {
           return (
             <NameForm
@@ -254,11 +351,15 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, o
           // 버튼은 마우스를 올리면 나온다. 마우스가 없는 기기(폰)에서는 보고 있는 채팅방에만 나온다.
           <div
             key={room.id}
-            className={`group flex items-center rounded-lg pr-1 transition-colors ${
-              selected
-                ? "bg-white/[0.08] text-zinc-100"
-                : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
-            }`}
+            data-room-index={index}
+            style={rowStyle(index)}
+            className={`group flex items-center rounded-lg pr-1 ${
+              dragging
+                ? "relative z-10 bg-surface text-zinc-100 shadow-lg shadow-black/40 ring-1 ring-white/10"
+                : selected
+                  ? "bg-white/[0.08] text-zinc-100"
+                  : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
+            } ${drag && !dragging ? "transition-transform duration-150" : ""}`}
           >
             <button
               type="button"
@@ -281,10 +382,18 @@ function RoomList({ rooms, roomId, pendingRoomIds, onSelectRoom, onRenameRoom, o
               </span>
             </button>
             <div
-              className={`hidden shrink-0 items-center group-hover:flex group-has-focus-visible:flex ${
-                selected ? "[@media(hover:none)]:flex" : ""
-              }`}
+              className={`shrink-0 items-center group-hover:flex group-has-focus-visible:flex ${
+                dragging ? "flex" : "hidden"
+              } ${selected ? "[@media(hover:none)]:flex" : ""}`}
             >
+              {rooms.length > 1 && (
+                <DragHandle
+                  onStart={(y) => startDrag(index, y)}
+                  onMove={moveDrag}
+                  onEnd={endDrag}
+                  onStep={(direction) => step(index, direction)}
+                />
+              )}
               <EditButton label="채팅방 이름 바꾸기" onClick={() => setRenamingId(room.id)} />
               <RemoveButton label="채팅방 삭제" onClick={() => onRemoveRoom(room)} />
             </div>
@@ -354,6 +463,7 @@ export default function Sidebar({
   onRemoveProject,
   onRenameRoom,
   onRemoveRoom,
+  onReorderRooms,
   onLogout,
   open,
   onClose,
@@ -541,6 +651,7 @@ export default function Sidebar({
                     pendingRoomIds={pendingRoomIds}
                     onSelectRoom={(id) => onSelectRoom(project.id, id)}
                     onRenameRoom={onRenameRoom}
+                    onReorder={(roomIds) => onReorderRooms(project.id, roomIds)}
                     onRemoveRoom={(room) =>
                       setConfirming({
                         title: "채팅방을 삭제할까요?",

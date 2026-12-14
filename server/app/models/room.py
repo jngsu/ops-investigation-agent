@@ -19,6 +19,8 @@ class Room(Base):
     title: Mapped[str]
     engine: Mapped[str]
     access: Mapped[str]
+    # Place in the project's list, smallest first. Rooms with the same value show newest first.
+    position: Mapped[int] = mapped_column(default=0, server_default="0")
     # Stays empty until the engine's first reply.
     session_id: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

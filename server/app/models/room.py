@@ -32,3 +32,16 @@ class Message(Base):
     role: Mapped[str]
     text: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class MessageImage(Base):
+    """An image attached to a message. The file itself is in the images folder."""
+
+    __tablename__ = "message_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE"), index=True
+    )
+    # File name inside the room's image folder.
+    name: Mapped[str]

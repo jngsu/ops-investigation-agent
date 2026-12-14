@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from ..engines.commands import Access, Engine
 
@@ -43,8 +43,19 @@ class RoomStatus(BaseModel):
     running: bool
 
 
+MAX_IMAGES_PER_MESSAGE = 4
+
+
 class MessageCreate(BaseModel):
-    message: str = Field(min_length=1)
+    message: str = ""
+    # Each image is the file's bytes in base64.
+    images: list[str] = Field(default_factory=list, max_length=MAX_IMAGES_PER_MESSAGE)
+
+    @model_validator(mode="after")
+    def require_text_or_image(self) -> "MessageCreate":
+        if not self.message.strip() and not self.images:
+            raise ValueError("Write a message or attach an image.")
+        return self
 
 
 class Message(BaseModel):
@@ -53,4 +64,6 @@ class Message(BaseModel):
     id: int
     role: Role
     text: str
+    # File names of the attached images. Each is served at /rooms/{room id}/images/{name}.
+    images: list[str] = Field(default_factory=list)
     created_at: datetime

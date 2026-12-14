@@ -1,8 +1,10 @@
+from collections.abc import Sequence
+
 from sqlalchemy import delete, select, update
 
 from ..db.session import session_scope
 from ..exceptions.room import RoomNotFoundError
-from ..models.room import Message, Room
+from ..models.room import Message, MessageImage, Room
 
 
 def list_rooms(project_id: int) -> list[Room]:
@@ -53,8 +55,25 @@ def list_messages(room_id: int) -> list[Message]:
         return list(session.scalars(query))
 
 
-def add_message(room_id: int, role: str, text: str) -> Message:
+def list_image_names(room_id: int) -> dict[int, list[str]]:
+    """Image file names of every message in the room. Message id -> names, in attached order."""
+    with session_scope() as session:
+        query = (
+            select(MessageImage.message_id, MessageImage.name)
+            .join(Message, Message.id == MessageImage.message_id)
+            .where(Message.room_id == room_id)
+            .order_by(MessageImage.id)
+        )
+        names: dict[int, list[str]] = {}
+        for message_id, name in session.execute(query):
+            names.setdefault(message_id, []).append(name)
+        return names
+
+
+def add_message(room_id: int, role: str, text: str, image_names: Sequence[str] = ()) -> Message:
     message = Message(room_id=room_id, role=role, text=text)
     with session_scope() as session:
         session.add(message)
+        session.flush()  # gives the message its id
+        session.add_all(MessageImage(message_id=message.id, name=name) for name in image_names)
     return message

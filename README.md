@@ -50,6 +50,14 @@ pm2 logs ops --lines 20
 Forgot the password? Run `.venv/bin/python -m app.main --reset-password` in `server/` and open
 the app again to get a new setup code.
 
+## Images
+
+You can attach up to four images to a message, from the phone's gallery or by pasting. They are
+shrunk in the browser and stored under `server/data/images/`, and are removed with the chat.
+
+If a reverse proxy sits in front of the app, raise its upload limit. nginx accepts only 1 MB by
+default: add `client_max_body_size 20m;` to the server block.
+
 ## Update
 
 ```bash

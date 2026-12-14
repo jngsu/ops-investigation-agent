@@ -1,10 +1,11 @@
 from collections.abc import Iterator
 
 from fastapi import APIRouter, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from ...repositories import room as room_repository
 from ...schemas.room import Message, MessageCreate, Room, RoomStatus, RoomUpdate
+from ...services import image as image_service
 from ...services import room as room_service
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -37,14 +38,22 @@ def stop_message(room_id: int) -> None:
 
 @router.get("/{room_id}/messages")
 def list_messages(room_id: int) -> list[Message]:
-    room_repository.get_room(room_id)
-    return room_repository.list_messages(room_id)
+    return room_service.list_messages(room_id)
+
+
+@router.get("/{room_id}/images/{name}")
+def get_image(room_id: int, name: str) -> FileResponse:
+    # The file never changes under its name, so the browser may keep it.
+    return FileResponse(
+        image_service.get_image_path(room_id, name),
+        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+    )
 
 
 @router.post("/{room_id}/messages")
 def send_message(room_id: int, body: MessageCreate) -> StreamingResponse:
     """Reply as newline-delimited JSON. Each line is one StreamEvent."""
-    events = room_service.send_message(room_id, body.message)
+    events = room_service.send_message(room_id, body.message, body.images)
 
     def lines() -> Iterator[str]:
         for event in events:

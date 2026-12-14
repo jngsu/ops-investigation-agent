@@ -1,7 +1,7 @@
 import logging
 import queue
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from ..config import is_full_access_enabled
 from ..engines.commands import Access, Engine
@@ -22,6 +22,7 @@ from ..schemas.stream import (
     StreamEvent,
     TextEvent,
 )
+from . import image as image_service
 from .project import resolve_project_dir
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,18 @@ def stop_message(room_id: int) -> None:
 def delete_room(room_id: int) -> None:
     _stop_run(room_id)
     room_repository.delete_room(room_id)
+    image_service.delete_room_images(room_id)
+
+
+def list_messages(room_id: int) -> list[Message]:
+    room_repository.get_room(room_id)
+    image_names = room_repository.list_image_names(room_id)
+    return [
+        Message.model_validate(message).model_copy(
+            update={"images": image_names.get(message.id, [])}
+        )
+        for message in room_repository.list_messages(room_id)
+    ]
 
 
 def _stop_run(room_id: int) -> None:
@@ -69,8 +82,10 @@ def _stop_run(room_id: int) -> None:
         run.stop()
 
 
-def send_message(room_id: int, text: str) -> Iterator[StreamEvent]:
+def send_message(room_id: int, text: str, images: Sequence[str] = ()) -> Iterator[StreamEvent]:
     """Send one prompt to the room's engine session and yield the reply as it is written.
+
+    Each image is the file's bytes in base64.
 
     Problems found before the engine starts are raised right away. After that the engine
     runs on its own thread and stores the result even if nobody is reading the stream,
@@ -81,6 +96,7 @@ def send_message(room_id: int, text: str) -> Iterator[StreamEvent]:
     access = Access(room.access)
     check_access(access)
     project_dir = resolve_project_dir(project.path)
+    decoded_images = image_service.decode_images(images)
 
     run = Run()
     with _runs_lock:
@@ -90,14 +106,16 @@ def send_message(room_id: int, text: str) -> Iterator[StreamEvent]:
 
     events: queue.Queue[StreamEvent | None] = queue.Queue()
 
-    def store(role: Role, body: str) -> Message:
-        return Message.model_validate(room_repository.add_message(room_id, role, body))
+    def store(role: Role, body: str, image_names: Sequence[str] = ()) -> Message:
+        stored = room_repository.add_message(room_id, role, body, image_names)
+        return Message.model_validate(stored).model_copy(update={"images": list(image_names)})
 
     def work() -> None:
         last: StreamEvent | None = None
         try:
             try:
-                store(Role.USER, text)
+                image_names = image_service.save_images(room_id, decoded_images)
+                store(Role.USER, text, image_names)
                 for event in run_engine(
                     engine=Engine(room.engine),
                     message=text,
@@ -105,6 +123,7 @@ def send_message(room_id: int, text: str) -> Iterator[StreamEvent]:
                     session_id=room.session_id,
                     access=access,
                     run=run,
+                    images=[image_service.get_image_path(room_id, name) for name in image_names],
                 ):
                     if isinstance(event, TextDelta):
                         events.put(TextEvent(text=event.text))

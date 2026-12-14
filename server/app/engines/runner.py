@@ -1,7 +1,7 @@
 import subprocess
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from ..config import get_engine_env
@@ -12,7 +12,7 @@ from ..exceptions.engine import (
     EngineStoppedError,
     EngineTimeoutError,
 )
-from .commands import Access, Engine, build_command
+from .commands import Access, Engine, build_command, build_prompt
 from .events import EngineEvent, Final
 from .output import create_parser
 from .runs import Run, kill_process_group
@@ -29,12 +29,13 @@ def run_engine(
     session_id: str | None = None,
     access: Access = Access.READ_ONLY,
     run: Run | None = None,
+    images: Sequence[Path] = (),
 ) -> Iterator[EngineEvent]:
     """Run one prompt and yield what the engine reports as it works. Ends with a Final event.
 
     Pass a Run to be able to stop the engine from another thread.
     """
-    command = build_command(engine, session_id, access)
+    command = build_command(engine, session_id, access, images)
     parser = create_parser(engine)
 
     # stderr goes to a file so a chatty engine cannot fill a pipe nobody is reading.
@@ -67,7 +68,7 @@ def run_engine(
         finished = False
 
         try:
-            process.stdin.write(message)
+            process.stdin.write(build_prompt(engine, message, images))
             process.stdin.close()
 
             for line in process.stdout:

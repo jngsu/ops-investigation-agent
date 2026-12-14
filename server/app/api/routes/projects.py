@@ -27,7 +27,7 @@ def rename_project(project_id: int, body: ProjectUpdate) -> Project:
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(project_id: int) -> None:
-    project_repository.delete_project(project_id)
+    project_service.delete_project(project_id)
 
 
 @router.get("/{project_id}/rooms")

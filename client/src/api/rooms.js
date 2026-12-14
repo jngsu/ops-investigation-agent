@@ -1,3 +1,4 @@
+import { toBase64 } from "../images.js";
 import { http, notifyUnauthorized } from "./http.js";
 
 function toRoom(data) {
@@ -40,6 +41,12 @@ export async function isRoomRunning(roomId) {
   return data.running;
 }
 
+// 메시지에 붙은 이미지의 주소. 방금 보내서 아직 화면에만 있는 이미지는 data URL 그대로다.
+export function imageUrl(roomId, image) {
+  if (image.startsWith("data:")) return image;
+  return `${http.defaults.baseURL}/rooms/${roomId}/images/${image}`;
+}
+
 export async function stopRoom(roomId) {
   await http.post(`/rooms/${roomId}/stop`);
 }
@@ -51,8 +58,9 @@ const SILENCE_LIMIT_MS = 45000;
 // 사건 종류: text(답변 조각), activity(AI가 하는 일), done(저장된 답변), error(저장된 오류).
 // 마지막 사건(done 또는 error)을 받았으면 true를 돌려준다. 도중에 끊기면 false이거나 오류가 난다.
 // 서버가 요청 자체를 거절했으면 rejected가 true인 오류를 던진다.
+// images는 data URL 목록이다.
 // 줄 단위로 읽어야 해서 axios 대신 fetch를 쓴다.
-export async function streamMessage(roomId, message, onEvent) {
+export async function streamMessage(roomId, message, images, onEvent) {
   const controller = new AbortController();
   let timer = null;
   const watch = () => {
@@ -65,7 +73,7 @@ export async function streamMessage(roomId, message, onEvent) {
     const response = await fetch(`${http.defaults.baseURL}/rooms/${roomId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, images: images.map(toBase64) }),
       signal: controller.signal,
     });
 

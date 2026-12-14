@@ -11,6 +11,11 @@ def get_db_path() -> Path:
     return Path(value).expanduser() if value else SERVER_DIR / "data" / "ops.sqlite3"
 
 
+def get_images_dir() -> Path:
+    """Folder that holds the images attached to chat messages, one subfolder per chat room."""
+    return get_db_path().parent / "images"
+
+
 def is_full_access_enabled() -> bool:
     """Whether chats may run the engine with every approval skipped. On unless the installer locks it."""
     return os.environ.get("OPS_ALLOW_FULL_ACCESS") != "0"

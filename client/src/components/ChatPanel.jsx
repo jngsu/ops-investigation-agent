@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ACCESS_LEVELS, FULL } from "../access.js";
+import { imageUrl } from "../api/rooms.js";
 import { ENGINES, engineLabel } from "../engines.js";
+import { MAX_IMAGES, toDataUrl } from "../images.js";
 import CopyButton from "./CopyButton.jsx";
 import EngineIcon from "./EngineIcon.jsx";
 import Markdown from "./Markdown.jsx";
@@ -14,13 +16,29 @@ const SUGGESTIONS = [
 
 const MAX_INPUT_HEIGHT = 200;
 
-function Message({ message }) {
+function Message({ message, roomId }) {
   if (message.role === "user") {
+    const images = message.images ?? [];
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-emerald-400/20 bg-emerald-400/15 px-4 py-2.5 leading-relaxed text-emerald-50">
-          {message.text}
-        </div>
+      <div className="flex flex-col items-end gap-1.5">
+        {images.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
+            {images.map((image) => (
+              <a key={image} href={imageUrl(roomId, image)} target="_blank" rel="noreferrer">
+                <img
+                  src={imageUrl(roomId, image)}
+                  alt="첨부한 이미지"
+                  className="max-h-48 max-w-full rounded-xl border border-white/10 object-contain"
+                />
+              </a>
+            ))}
+          </div>
+        )}
+        {message.text && (
+          <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-emerald-400/20 bg-emerald-400/15 px-4 py-2.5 leading-relaxed text-emerald-50">
+            {message.text}
+          </div>
+        )}
       </div>
     );
   }
@@ -115,7 +133,11 @@ export default function ChatPanel({
   onOpenSidebar,
 }) {
   const [input, setInput] = useState("");
+  // 보낼 메시지에 붙인 이미지들의 data URL.
+  const [images, setImages] = useState([]);
+  const [imageError, setImageError] = useState(null);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
   const bottomRef = useRef(null);
 
   const engine = room?.engine ?? draftEngine;
@@ -139,10 +161,37 @@ export default function ChatPanel({
 
   async function send() {
     const text = input.trim();
-    if (!text || pending || !project) return;
+    if ((!text && images.length === 0) || pending || !project) return;
+    const attached = images;
     setInput("");
-    // 채팅방을 만들지 못했으면 쓴 글을 되돌려 놓는다.
-    if (!(await onSend(text))) setInput(text);
+    setImages([]);
+    setImageError(null);
+    // 채팅방을 만들지 못했으면 쓴 글과 붙인 이미지를 되돌려 놓는다.
+    if (!(await onSend(text, attached))) {
+      setInput(text);
+      setImages(attached);
+    }
+  }
+
+  // 갤러리에서 골랐거나 붙여 넣은 이미지 파일을 줄여서 붙인다.
+  async function attach(files) {
+    const free = MAX_IMAGES - images.length;
+    const picked = files.filter((file) => file.type.startsWith("image/"));
+    if (picked.length === 0) return;
+    setImageError(picked.length > free ? `이미지는 한 번에 ${MAX_IMAGES}장까지 붙일 수 있어요.` : null);
+    try {
+      const added = await Promise.all(picked.slice(0, free).map(toDataUrl));
+      setImages((prev) => [...prev, ...added].slice(0, MAX_IMAGES));
+    } catch {
+      setImageError("읽을 수 없는 이미지예요.");
+    }
+  }
+
+  function handlePaste(event) {
+    const files = [...event.clipboardData.files];
+    if (!files.some((file) => file.type.startsWith("image/"))) return;
+    event.preventDefault();
+    attach(files);
   }
 
   function handleKeyDown(event) {
@@ -210,7 +259,7 @@ export default function ChatPanel({
             <div className="space-y-4">
               {!messages && <p className="text-zinc-400">대화를 불러오는 중…</p>}
               {messages?.map((message) => (
-                <Message key={message.id} message={message} />
+                <Message key={message.id} message={message} roomId={room.id} />
               ))}
               {stream && <StreamingReply stream={stream} engine={engine} />}
             </div>
@@ -280,43 +329,96 @@ export default function ChatPanel({
             event.preventDefault();
             send();
           }}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-white/10 bg-surface/80 p-2 shadow-2xl shadow-black/40 backdrop-blur transition-colors focus-within:border-emerald-400/40"
+          className="mx-auto max-w-3xl rounded-2xl border border-white/10 bg-surface/80 p-2 shadow-2xl shadow-black/40 backdrop-blur transition-colors focus-within:border-emerald-400/40"
         >
-          <textarea
-            ref={inputRef}
-            rows={1}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={project ? `${engineLabel(engine)}에게 질문하기` : "프로젝트를 먼저 추가하세요"}
-            disabled={!project}
-            aria-label="질문"
-            className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 md:text-sm"
-          />
-          {pending ? (
+          {images.length > 0 && (
+            <ul className="flex flex-wrap gap-2 px-1 pb-2 pt-1">
+              {images.map((image, index) => (
+                <li key={image} className="relative">
+                  <img
+                    src={image}
+                    alt={`붙인 이미지 ${index + 1}`}
+                    className="size-16 rounded-lg border border-white/10 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImages((prev) => prev.filter((item) => item !== image))}
+                    aria-label={`붙인 이미지 ${index + 1} 빼기`}
+                    className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border border-white/15 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <svg viewBox="0 0 20 20" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                      <path d="M5 5l10 10M15 5L5 15" />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {imageError && <p className="px-2 pb-2 text-[12px] text-rose-300">{imageError}</p>}
+          <div className="flex items-end gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(event) => {
+                attach([...event.target.files]);
+                // 같은 사진을 다시 골라도 반응하도록 비운다.
+                event.target.value = "";
+              }}
+            />
             <button
               type="button"
-              onClick={onStop}
-              aria-label="답변 중지"
-              title="답변 중지"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-zinc-100 transition-colors hover:bg-white/15"
+              onClick={() => fileRef.current.click()}
+              disabled={!project || images.length >= MAX_IMAGES}
+              aria-label="이미지 붙이기"
+              title="이미지 붙이기"
+              className="grid size-10 shrink-0 place-items-center rounded-xl text-zinc-400 transition-colors enabled:hover:bg-white/5 enabled:hover:text-zinc-200 disabled:opacity-30"
             >
-              <svg viewBox="0 0 20 20" className="size-4" fill="currentColor">
-                <rect x="5" y="5" width="10" height="10" rx="2" />
+              <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="4" width="14" height="12" rx="2.5" />
+                <circle cx="7.5" cy="8.5" r="1.2" />
+                <path d="M3.5 14l4-4 3 3 2.5-2.5 3.5 3.5" />
               </svg>
             </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!input.trim() || !project}
-              aria-label="전송"
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400 text-zinc-950 transition-colors enabled:hover:bg-emerald-300 disabled:opacity-30"
-            >
-              <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10 16V4M5 9l5-5 5 5" />
-              </svg>
-            </button>
-          )}
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              placeholder={project ? `${engineLabel(engine)}에게 질문하기` : "프로젝트를 먼저 추가하세요"}
+              disabled={!project}
+              aria-label="질문"
+              className="min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 text-zinc-100 outline-none placeholder:text-zinc-400 md:text-sm"
+            />
+            {pending ? (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label="답변 중지"
+                title="답변 중지"
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-zinc-100 transition-colors hover:bg-white/15"
+              >
+                <svg viewBox="0 0 20 20" className="size-4" fill="currentColor">
+                  <rect x="5" y="5" width="10" height="10" rx="2" />
+                </svg>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={(!input.trim() && images.length === 0) || !project}
+                aria-label="전송"
+                className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400 text-zinc-950 transition-colors enabled:hover:bg-emerald-300 disabled:opacity-30"
+              >
+                <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M10 16V4M5 9l5-5 5 5" />
+                </svg>
+              </button>
+            )}
+          </div>
         </form>
         <p className="mx-auto mt-2 hidden max-w-3xl text-center text-[11px] text-zinc-400 md:block">
           Enter로 전송, Shift + Enter로 줄바꿈

@@ -111,8 +111,8 @@ export default function App({ onLogout }) {
     setMessagesByRoom((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), message] }));
   }
 
-  function localMessage(role, text) {
-    return { id: `local-${nextLocalId.current++}`, role, text };
+  function localMessage(role, text, images = []) {
+    return { id: `local-${nextLocalId.current++}`, role, text, images };
   }
 
   function expandProject(id) {
@@ -216,14 +216,15 @@ export default function App({ onLogout }) {
     stopRoom(id).catch(() => {});
   }
 
-  async function send(text) {
+  // images는 붙인 이미지의 data URL 목록이다.
+  async function send(text, images = []) {
     let id = roomId;
 
     if (id === null) {
       // 엔진과 권한은 채팅방을 만들 때 정해지고 이후에는 바꾸지 않는다. 세션이 엔진마다 따로다.
       try {
         const created = await createRoom(projectId, {
-          title: text.slice(0, TITLE_LENGTH),
+          title: text.slice(0, TITLE_LENGTH) || "이미지",
           engine: draftEngine,
           access: draftAccess,
         });
@@ -241,7 +242,7 @@ export default function App({ onLogout }) {
       }
     }
 
-    appendMessage(id, localMessage("user", text));
+    appendMessage(id, localMessage("user", text, images));
     busyRooms.current.add(id);
     setStreams((prev) => ({ ...prev, [id]: { text: "", activity: null } }));
 
@@ -258,7 +259,7 @@ export default function App({ onLogout }) {
 
     let lost = false;
     try {
-      lost = !(await streamMessage(id, text, handleEvent));
+      lost = !(await streamMessage(id, text, images, handleEvent));
     } catch (error) {
       if (error.rejected) {
         appendMessage(id, localMessage("error", errorText(error, "응답을 받지 못했어요.")));

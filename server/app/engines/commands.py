@@ -3,7 +3,9 @@
 The prompt is passed on stdin, not as a command-line argument.
 """
 
+from collections.abc import Sequence
 from enum import StrEnum
+from pathlib import Path
 
 
 class Engine(StrEnum):
@@ -30,10 +32,17 @@ CODEX_ACCESS_OPTIONS = {
 }
 
 
-def claude_command(session_id: str | None, access: Access) -> list[str]:
+IMAGE_ONLY_PROMPT = "Look at the attached image."
+
+
+def claude_command(session_id: str | None, access: Access, images: Sequence[Path]) -> list[str]:
+    # Images are outside the project folder. Their folder is added so reading them needs no approval.
+    # --add-dir takes several values, so another option has to come right after it.
+    image_dirs = sorted({str(image.parent) for image in images})
     command = [
         "claude",
         "-p",  # answer one prompt and exit
+        *(["--add-dir", *image_dirs] if image_dirs else []),
         "--output-format",
         "stream-json",  # one JSON event per line while it works
         "--verbose",  # required by stream-json
@@ -45,8 +54,10 @@ def claude_command(session_id: str | None, access: Access) -> list[str]:
     return command
 
 
-def codex_command(session_id: str | None, access: Access) -> list[str]:
+def codex_command(session_id: str | None, access: Access, images: Sequence[Path]) -> list[str]:
     options = [
+        # --image takes several values, so another option has to come right after it.
+        *(["--image", *map(str, images)] if images else []),
         "--json",  # one JSON event per line while it works
         "--skip-git-repo-check",  # allow folders that are not git repos
         *CODEX_ACCESS_OPTIONS[access],
@@ -67,5 +78,15 @@ def build_command(
     engine: Engine,
     session_id: str | None = None,
     access: Access = Access.READ_ONLY,
+    images: Sequence[Path] = (),
 ) -> list[str]:
-    return COMMAND_BUILDERS[engine](session_id, access)
+    return COMMAND_BUILDERS[engine](session_id, access, images)
+
+
+def build_prompt(engine: Engine, message: str, images: Sequence[Path] = ()) -> str:
+    """The text sent on stdin. Claude is told where the images are; Codex gets them as options."""
+    prompt = message.strip() or IMAGE_ONLY_PROMPT
+    if images and engine == Engine.CLAUDE:
+        paths = "\n".join(f"- {image}" for image in images)
+        prompt += f"\n\nAttached images (read these files):\n{paths}"
+    return prompt
